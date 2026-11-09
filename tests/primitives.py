@@ -4,58 +4,73 @@ from . import PlotDeviceTestCase, reference
 from plotdevice import *
 
 class PrimitivesTests(PlotDeviceTestCase):
+    def _guides(self):
+        # the manual's dotted crosshairs through the shapes' (75,25) origin
+        with stroke('cyan'), pen(1, dash=3):
+            line(0,25, WIDTH,25)
+            line(75,0, 75,HEIGHT)
+
     @reference('primitives/primitives-arc.png')
     def test_primitives_arc(self):
         # tut/Primitives (1)
         size(150, 75)
+        self._guides()
         arc(75,25, 25)
 
     @reference('primitives/primitives-square.png')
     def test_primitives_square(self):
         # tut/Primitives (2)
         size(150, 75)
+        self._guides()
         poly(75,25, 25)
 
     @reference('primitives/primitives-poly.png')
     def test_primitives_poly(self):
         # tut/Primitives (3)
         size(150, 75)
+        self._guides()
         poly(75,25, 25, sides=6)
 
     @reference('primitives/primitives-star.png')
     def test_primitives_star(self):
         # tut/Primitives (4)
         size(150, 75)
+        self._guides()
         poly(75,25, 25, points=5)
 
     @reference('primitives/primitives-arrow.png')
     def test_primitives_arrow(self):
         # tut/Primitives (5)
         size(150, 75)
+        self._guides()
         arrow(75,25, 50)
 
     @reference('primitives/primitives-oval.png')
     def test_primitives_oval(self):
         # tut/Primitives (6)
         size(150, 75)
+        self._guides()
         oval(75,25, 50,50)
 
     @reference('primitives/primitives-rect.png')
     def test_primitives_rect(self):
         # tut/Primitives (7)
         size(150, 75)
+        self._guides()
         rect(75,25, 50,50)
 
     @reference('primitives/primitives-image.png')
     def test_primitives_image(self):
         # tut/Primitives (8)
         size(150, 77)
+        self._guides()
         image("tests/_in/triforce.png", 75,25)
 
     @reference('primitives/primitives-text.png')
     def test_primitives_text(self):
         # tut/Primitives (9)
         size(150, 75)
+        self._guides()
         text("xyzzy", 75,25)
 
     @reference('primitives/arc-simple.png')

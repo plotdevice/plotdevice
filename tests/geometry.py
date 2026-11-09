@@ -92,10 +92,10 @@ class GeometryTests(PlotDeviceTestCase):
         src = Point(25,25)
         dst = Point(100,100)
         length = src.distance(dst)
-        arc(src, 4, fill='red')
-        arc(dst, 4, fill='orange')
         with pen(dash=5), stroke(.8):
             line(src, dst)
+        arc(src, 4, fill='red')
+        arc(dst, 4, fill='orange')
         self.assertAlmostEqual(length, 106.066017178)
 
     @reference('geometry/point-reflect.png')

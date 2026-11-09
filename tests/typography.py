@@ -137,7 +137,7 @@ class TypographyTests(PlotDeviceTestCase):
         background(.15)
         font('gill sans')
         
-        t = text(10,26, 280, fill=.5)
+        t = text(10,26, 280, str='', fill=.5)
         for name in names:
             t.append(name, fill=name)
             t.append(' / ', weight='light')

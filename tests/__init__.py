@@ -16,13 +16,15 @@ sys.path.append(join(sdist_root, 'build/lib'))
 try:
   from plotdevice import _ctx, measure
 
-  def reference(image_path):
-    """Write the canvas out to disk and compare the output with a reference image"""
+  def reference(image_path, *, colors=None):
+    """Write the canvas out to disk and compare the output with a reference image (drawn in `colors` if given)"""
     def decorator(test_method):
       @functools.wraps(test_method)
       def wrapper(*args, **kwargs):
         obj = args[0]
-        obj._image = image_path
+        obj._image, obj._colors = image_path, colors
+        if colors is not None:
+          _ctx.color(space=colors)
         test_method(*args, **kwargs)
         obj.render()
       return wrapper
@@ -43,6 +45,7 @@ try:
       _ctx.clear(all)
       _ctx._resetEnvironment()
       random.seed(123456790)
+      self._colors = None
 
     def render(self, save_output=True):
       """Write the current canvas image to _out/ and generate a diff image in _diff/"""
@@ -55,7 +58,7 @@ try:
           _ctx.background(bg)
         else:
           _ctx.background(join(tests_root, '_in/transparency-grid.png'))
-        _ctx.canvas.save(out)
+        _ctx.canvas.save(out, colors=self._colors)
 
       # compare the 'out' vs 'ref' image and write a 'diff' image
       _ctx.clear(all)
@@ -64,7 +67,7 @@ try:
       _ctx.image(ref)
       _ctx.blend('difference')
       _ctx.image(out)
-      _ctx.canvas.save(diff)
+      _ctx.canvas.save(diff, colors=self._colors)
 
 except (ImportError, RuntimeError) as e:
   pass
@@ -81,7 +84,7 @@ def report():
   """Create an html document presenting all the rendered images, their references, and the diff between them"""
   with open('details.html', 'w') as f:
     f.write(html_head)
-    for pth in glob('tests/_out/*/*'):
+    for pth in sorted(glob('tests/_out/*/*')):
       img = relpath(pth, 'tests/_out')
       name = splitext(img)[0]
       f.write(result_div % {"name":name, "img":img})

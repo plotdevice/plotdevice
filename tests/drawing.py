@@ -254,8 +254,8 @@ class DrawingTests(PlotDeviceTestCase):
         # trace() converts a path's stroke footprint into an equivalent,
         # independently-fillable outline -- here a ring twice as wide as the
         # source circle's own outline
-        size(175, 109)
-        path = arc(87, 55, 40, plot=False)
+        size(125, 125)
+        path = arc(62.5, 62.5, 40, plot=False)
         outline = path.trace(nib=16, cap=BUTT, join=MITER)
         with stroke(None), fill(0.2):
             bezier(outline)
@@ -263,9 +263,9 @@ class DrawingTests(PlotDeviceTestCase):
     @reference('drawing/paths-trace-default-pen.png')
     def test_paths_trace_default_pen(self):
         # omitted nib/cap/join fall back to the canvas's current pen() settings
-        size(175, 109)
+        size(125, 125)
         pen(12, cap=ROUND, join=ROUND)
-        path = arc(87, 55, 40, plot=False)
+        path = arc(62.5, 62.5, 40, plot=False)
         outline = path.trace()
         with stroke(None), fill(0.2):
             bezier(outline)
@@ -279,9 +279,9 @@ class DrawingTests(PlotDeviceTestCase):
         # artifacts where the fill and stroke-outline edges nearly coincide;
         # that's an unrelated gpc robustness limitation, not something to
         # paper over by tuning the miter limit)
-        size(175, 109)
+        size(125, 125)
         pen(14)
-        path = arc(87, 55, 30, plot=False)
+        path = arc(62.5, 62.5, 30, plot=False)
         combined = path.union(path.trace())
         with stroke(None), fill(0.7):
             bezier(combined)
@@ -297,9 +297,9 @@ class DrawingTests(PlotDeviceTestCase):
         # spurious sliver notches out of path.union(path.trace()). This is
         # the exact case that exposed that bug; it should render as a clean,
         # fully-filled star with no notches.
-        size(175, 109)
+        size(125, 125)
         pen(10)
-        path = star(87, 55, points=5, outer=45, inner=20, plot=False)
+        path = star(62.5, 57, points=5, outer=45, inner=20, plot=False)
         combined = path.union(path.trace())
         with stroke(None), fill(0):
             bezier(combined)
@@ -352,13 +352,13 @@ class DrawingTests(PlotDeviceTestCase):
         # primitive, which is already maximally compact in its native
         # bezier-curve form) should lose most of its redundant points while
         # keeping its overall silhouette
-        size(175, 109)
+        size(125, 125)
         dense = Bezier()
         n = 120
         for i in range(n):
             t = i / n * 2 * math.pi
             r = 40 + 2 * math.sin(t * 7)  # slight wobble, not a perfect circle
-            x, y = 87 + r * math.cos(t), 55 + r * math.sin(t)
+            x, y = 62.5 + r * math.cos(t), 62.5 + r * math.sin(t)
             if i == 0:
                 dense.moveto(x, y)
             else:

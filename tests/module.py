@@ -13,8 +13,9 @@ class ModuleTests(PlotDeviceTestCase):
         import objc
         self.assertIsNotNone(objc.lookUpClass('Vandercook'))
 
-    @reference('module/nodebox-compat.png')
+    @reference('module/nodebox-compat.png', colors=SRGB)
     def test_nodebox_compat(self):
+        # nodebox 1.9.7's unmodified script vs. nodebox's own render; keep both as they are
         code = open('%s/tests/_in/compliance/nodebox.py'%sdist_path).read()
         os.chdir('%s/tests/_in/compliance'%sdist_path)
         exec(code, _ctx._ns.copy())
