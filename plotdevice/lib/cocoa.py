@@ -87,7 +87,8 @@ from Foundation import CIAffineTransform, CIColorMatrix, CIContext, CIFilter, CI
                        NSIntersectionRange, NSIntersectionRect, NSLocale, NSLog, NSMacOSRomanStringEncoding, \
                        NSMakeRange, NSMapTable, NSMidX, NSMidY, NSMutableAttributedString, NSMutableData, \
                        NSNotFound, NSNotificationCenter, NSNull, NSObject, NSOffsetRect, NSOperationQueue, NSPoint, \
-                       NSPointInRect, NSRect, NSRectFromString, NSSelectorFromString, NSSize, NSString, \
+                       NSPointInRect, NSProcessInfo, NSRect, NSRectFromString, NSSelectorFromString, NSSize, \
+                       NSString, \
                        NSStringFromRect, NSTimer, NSTimeZone, NSURL, NSUserDefaults, NSUTF8StringEncoding, NSWidth, \
                        NSZeroRect
 from WebKit import WKUserScript, WKUserScriptInjectionTimeAtDocumentStart, WKWebView, WKWebViewConfiguration

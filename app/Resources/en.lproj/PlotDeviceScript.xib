@@ -719,7 +719,7 @@
                         <action selector="stopScript:" target="-1" id="Dok-L3-AJi"/>
                     </connections>
                 </toolbarItem>
-                <toolbarItem implicitItemIdentifier="46D9F5BE-71C3-4212-9F59-CFE6B73873F7" explicitItemIdentifier="export" label="Export Video" paletteLabel="Export Video" tag="-1" image="video.circle.fill" catalog="system" bordered="YES" sizingBehavior="auto" id="pPl-dw-xWG">
+                <toolbarItem implicitItemIdentifier="46D9F5BE-71C3-4212-9F59-CFE6B73873F7" explicitItemIdentifier="export" label="Export Video" paletteLabel="Export Video" tag="-1" image="film" catalog="system" bordered="YES" sizingBehavior="auto" id="pPl-dw-xWG">
                     <connections>
                         <action selector="exportAsMovie:" target="-1" id="MF1-om-MJz"/>
                     </connections>
@@ -739,7 +739,7 @@
         </toolbar>
         <toolbar implicitIdentifier="09D11707-F4A3-4FD5-970E-AC5832E91C2B" explicitIdentifier="image-toolbar" displayMode="iconAndLabel" sizeMode="regular" id="ZMw-0m-lWA">
             <allowedToolbarItems>
-                <toolbarItem implicitItemIdentifier="FF570CB1-C253-4C5C-BDCD-0E071E5579B4" explicitItemIdentifier="export" label="Export Image" paletteLabel="Export Image" tag="-1" image="camera.circle.fill" catalog="system" bordered="YES" sizingBehavior="auto" id="uOq-Ls-WPF">
+                <toolbarItem implicitItemIdentifier="FF570CB1-C253-4C5C-BDCD-0E071E5579B4" explicitItemIdentifier="export" label="Export Image" paletteLabel="Export Image" tag="-1" image="photo" catalog="system" bordered="YES" sizingBehavior="auto" id="uOq-Ls-WPF">
                     <connections>
                         <action selector="exportAsImage:" target="-1" id="bG0-tA-BYg"/>
                     </connections>
@@ -759,9 +759,9 @@
     </objects>
     <resources>
         <image name="NSStopProgressFreestandingTemplate" width="15" height="15"/>
-        <image name="camera.circle.fill" catalog="system" width="15" height="15"/>
+        <image name="film" catalog="system" width="18" height="14"/>
+        <image name="photo" catalog="system" width="18" height="14"/>
         <image name="play.fill" catalog="system" width="12" height="13"/>
         <image name="stop.fill" catalog="system" width="14" height="13"/>
-        <image name="video.circle.fill" catalog="system" width="15" height="15"/>
     </resources>
 </document>
