@@ -44,12 +44,12 @@ brew install python3
 The [pyenv](https://github.com/pyenv/pyenv) version manager lets you easily switch between multiple python versions on the same system. 
 You can install a new **stand-alone** interpreter by specifying the version number:
 ```console
-pyenv install 3.14.6
+pyenv install 3.15.2
 ```
 
 If you want a **framework** install, you need to pass a custom option via environment variables:
 ```console
-env PYTHON_CONFIGURE_OPTS="--enable-framework" pyenv install 3.14.6
+env PYTHON_CONFIGURE_OPTS="--enable-framework" pyenv install 3.15.2
 ```
 
 ### `uv`
@@ -71,7 +71,7 @@ plotdevice <script.pv>
 
 Add `plotdevice` as a dependency in a `uv`-managed project:
 ```console
-uv python install 3.14
+uv python install 3.15
 uv init myproject && cd myproject
 uv add plotdevice
 uv run plotdevice <script.pv>

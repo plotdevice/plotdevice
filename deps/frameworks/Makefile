@@ -1,4 +1,4 @@
-PYTHON_VERSION = 3.14.6
+PYTHON_VERSION = 3.15.2
 PYTHON_PKG = $(or $(TMPDIR:/=),/tmp)/python-$(PYTHON_VERSION)-macos11.pkg
 BIN = ./Python.framework/Versions/Current/bin
 BIN_T = ./PythonT.framework/Versions/Current/bin

@@ -123,7 +123,7 @@ class ModuleTests(PlotDeviceTestCase):
         import plotdevice.util as util
         with tempfile.TemporaryDirectory() as tmp:
             app = os.path.join(tmp, 'Fake.app/Contents')
-            module = os.path.join(app, 'Frameworks/Python.framework/Versions/3.14/lib/python3.14/site-packages/plotdevice')
+            module = os.path.join(app, 'Frameworks/Python.framework/Versions/3.15/lib/python3.15/site-packages/plotdevice')
             for path in (os.path.join(module, 'rsrc/colors.json'), os.path.join(app, 'Resources/press/GRACoL2013_CRPC6.icc')):
                 os.makedirs(os.path.dirname(path), exist_ok=True)
                 open(path, 'w').close()
