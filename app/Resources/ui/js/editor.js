@@ -20,6 +20,42 @@ for (const method of ['add', 'undo', 'redo', 'reset']){
     }
 }
 
+// the plotdevice mode & snippets live outside the vendored ace directory
+ace.config.setModuleUrl('ace/mode/plotdevice', 'js/mode/plotdevice.js')
+ace.config.setModuleUrl('ace/snippets/plotdevice', 'js/mode/snippets.js')
+
+// local modifications to ace's autocomplete, applied to the stock ext-language_tools.js
+const {Autocomplete, FilteredList} = ace.require('ace/autocomplete')
+const {showDocTooltip:__showDocTooltip, openPopup:__openPopup} = Autocomplete.prototype
+const {filterCompletions:__filterCompletions} = FilteredList.prototype
+
+// default tooltip style is too specific to override with css, so manually set background to match theme
+Autocomplete.prototype.showDocTooltip = function(item){
+    __showDocTooltip.call(this, item)
+    this.tooltipNode.style.backgroundColor = getComputedStyle(this.editor.container).backgroundColor
+}
+
+// the popup's rows repaint on the next animation frame, so reposition the doc tooltip once they have
+Autocomplete.prototype.openPopup = function(){
+    __openPopup.call(this, ...arguments)
+    requestAnimationFrame(() => this.updateDocTooltip())
+}
+
+// hide locals that duplicate a snippet or keyword, and keywords that duplicate a snippet
+FilteredList.prototype.filterCompletions = function(){
+    var results = __filterCompletions.call(this, ...arguments)
+    var nameOf = item => item.caption || item.value || item.name
+    var isSnippet = item => item.completerId=='snippetCompleter'
+    var snippetNames = new Set(results.filter(isSnippet).map(nameOf))
+    var keywordNames = new Set(results.filter(item => !isSnippet(item) && item.meta=='keyword').map(nameOf))
+    return results.filter(item => {
+        var name = nameOf(item)
+        if (item.meta=='local') return !snippetNames.has(name) && !keywordNames.has(name)
+        if (item.meta=='keyword') return !snippetNames.has(name)
+        return true
+    })
+}
+
 var Editor = function(elt){
     var dom = document.querySelector(elt)
     var ed = ace.edit(dom.getAttribute('id'))

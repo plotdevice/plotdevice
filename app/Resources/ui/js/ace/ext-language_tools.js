@@ -1770,16 +1770,6 @@ var Autocomplete = /** @class */ (function () {
                 this.updateDocTooltip();
             }
         }
-        // the popup's row DOM repaints asynchronously (its RenderLoop batches changes via
-        // requestAnimationFrame), so any doc-tooltip position computed synchronously above -
-        // or via the "select" event fired by setRow() earlier in this method, which also
-        // fires when just refiltering an already-open popup (keepPopupPosition=true) and can
-        // still resize it - measures the popup's *previous* layout, not the one about to be
-        // painted for this update. once the real rows have painted, recompute against the
-        // true size.
-        requestAnimationFrame(function(){
-            this.updateDocTooltip();
-        }.bind(this));
         this.changeTimer.cancel();
         this.observeLayoutChanges();
     };
@@ -2362,23 +2352,6 @@ var FilteredList = /** @class */ (function () {
             item.$score = (item.score || 0) - penalty;
             results.push(item);
         }
-        var snippetNames = Object.create(null);
-        var keywordNames = Object.create(null);
-        for (var i=0, j=results.length; i<j; i++){
-            if (!results[i]) continue;
-            var name = results[i].caption || results[i].value || results[i].name;
-            if (results[i].completerId=='snippetCompleter') snippetNames[name] = true;
-            else if (results[i].meta=='keyword') keywordNames[name] = true;
-        }
-        for (var i=results.length-1; i-->=0;){
-            if (!results[i]) continue;
-            var name = results[i].caption || results[i].value || results[i].name;
-            if (results[i].meta=='local' && (snippetNames[name] || keywordNames[name])){
-                results.splice(i,1)
-            } else if (results[i].meta=='keyword' && snippetNames[name]){
-                results.splice(i,1)
-            }
-        }
         return results;
     };
     return FilteredList;
@@ -2748,3 +2721,4 @@ exports.MarkerGroup = MarkerGroup;
                         }
                     });
                 })();
+            
