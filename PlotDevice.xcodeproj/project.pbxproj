@@ -456,6 +456,7 @@
 /* Begin PBXShellScriptBuildPhase section */
 		2A36AE2F2868BB9A0088976E /* Build Python Framework */ = {
 			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
 			files = (
 			);
@@ -475,6 +476,7 @@
 		};
 		2A36AE34286B81290088976E /* Symlink Command Line Tool */ = {
 			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
 			files = (
 			);
@@ -494,6 +496,7 @@
 		};
 		2AF8981419953CA1005A49A5 /* Manually Update Examples */ = {
 			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
 			files = (
 			);
@@ -509,6 +512,7 @@
 		};
 		2A9E55D1300A100000C0FFEE /* Move Press Profiles */ = {
 			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
 			files = (
 			);
@@ -524,6 +528,7 @@
 		};
 		2A9E55D2300A100000C0FFEE /* Drop Build Tools' Bytecode */ = {
 			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
 			files = (
 			);
