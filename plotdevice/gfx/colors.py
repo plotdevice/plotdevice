@@ -143,11 +143,18 @@ class Color(object):
 
     @trim_zeroes
     def __repr__(self):
-        # hex in its own space, named if not current
+        # hex (or numbers if out of gamut) plus the space (if not current)
         r, g, b, a = self._values(RGB)
-        args = [repr(Color._hexstring(r, g, b))]
+        rgb = [round(v, 3) for v in (r, g, b)] # ignores conversion noise
+        in_gamut = all(0 <= v <= 1 for v in rgb)
+        if in_gamut:
+            args = [repr(Color._hexstring(r, g, b))]
+        else:
+            args = [repr(v) for v in rgb]
         if a != 1.0:
             args.append(repr(a))
+        if not in_gamut and _ctx._colorrange != 1.0:
+            args.append('range=1')
         if self.space != _ctx._colorspace:
             args.append('space=%s' % self.space.upper())
         return '%s(%s)'%(self.__class__.__name__, ', '.join(args))

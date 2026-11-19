@@ -136,6 +136,17 @@ class ColorTests(PlotDeviceTestCase):
             self.assertEqual(repr(srgb_red), "Color('#f00')")
             self.assertEqual(repr(color(1, 0, 0, space=P3)), "Color('#f00', space=P3)")
 
+    def test_repr_uses_numbers_out_of_gamut(self):
+        c = color('#f00')
+        c.space = SRGB
+        self.assertEqual(repr(c), "Color(1.093, -0.227, -0.15, space=SRGB)")
+        self.assertEqual(repr(color(1.5, 0, 0, .5)), "Color(1.5, 0, 0, 0.5)")
+        self.assertEqual(repr(color(color(1, 1, 1), space=SRGB)), "Color('#fff', space=SRGB)") # despite conversion noise
+        with color(range=255):
+            self.assertEqual(repr(c), "Color(1.093, -0.227, -0.15, range=1, space=SRGB)")
+            self.assertEqual(eval(repr(c)).rgba, (1.093, -0.227, -0.15, 1.0))
+            self.assertEqual(repr(color('#f80', .5)), "Color('#f80', 0.5)")
+
     # mode & space names
 
     def test_mode_and_space_are_case_insensitive(self):
