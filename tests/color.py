@@ -457,15 +457,15 @@ class ColorTests(PlotDeviceTestCase):
         self.assertEqual(made, exported('shorthand.tiff', tile))
         self.assertNotEqual(made, exported('blank.tiff', 'white'))
 
-    def test_canvas_patterns_draw_in_the_exports_colors(self):
-        # a snapshot made outside the export resolves its colors as the export does
+    def test_pattern_tiles_draw_in_the_exports_colors(self):
+        # a tile drawn outside the export resolves its colors as the export does
         def scene():
             rect(0, 0, 40, 20, fill='red')
             rect(0, 20, 40, 20, fill=Color('cmyk', 0, 1, 1, 0))
             text('Hi', 4, 34, size=18, fill='blue')
         size(40, 40)
-        scene()
-        tile = Pattern(_ctx.canvas)
+        with pattern(40, 40) as tile:
+            scene()
         for colors in (CMYK, FOGRA39):
             clear(all)
             scene()
@@ -475,11 +475,10 @@ class ColorTests(PlotDeviceTestCase):
             export(join(self.tmp, 'pattern.tiff'), colors=colors)
             self.assertEqual(_image(join(self.tmp, 'pattern.tiff')), _image(join(self.tmp, 'direct.tiff')), colors)
 
-    def test_canvas_pattern_text_draws_in_the_exports_colors(self):
-        # text filled with a canvas tile resolves its colors as the export does
-        size(20, 20)
-        rect(0, 0, 20, 20, fill=Color('cmyk', 0, 1, 1, 0))
-        tile = Pattern(_ctx.canvas)
+    def test_pattern_tile_text_draws_in_the_exports_colors(self):
+        # text filled with a pattern() tile resolves its colors as the export does
+        with pattern(20, 20) as tile:
+            rect(0, 0, 20, 20, fill=Color('cmyk', 0, 1, 1, 0))
         for colors in (CMYK, FOGRA39):
             for paint, name in ((tile, 'tiled.tiff'), (Color('cmyk', 0, 1, 1, 0), 'direct.tiff')):
                 clear(all)

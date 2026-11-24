@@ -9,6 +9,7 @@ from ..lib.cocoa import *
 from plotdevice import DeviceError
 from ..util import _copy_attr, _copy_attrs, _flatten, trim_zeroes, rsrc_path, numlike
 from .. import gfx
+from .geometry import Transform
 from .profiles import RGB, HSV, HSB, CMYK, GREY, P3, SRGB, REC709, REC2020, GRACOL, GRACOL_UNCOATED, SWOP, FOGRA39, FOGRA47, \
                       Profile, Press
 
@@ -572,25 +573,57 @@ class Color(object):
 
 class Pattern(object):
     def __init__(self, img, *coords, x=None, y=None, width=None, height=None):
-        placement = {k: v for k, v in dict(x=x, y=y, width=width, height=height).items() if v is not None}
-        placed = coords or placement
-        if isinstance(img, Pattern) and not placed:
-            self._image = img._image
+        from .image import Image, Snapshot
+        if isinstance(img, Snapshot) or hasattr(img, 'commit'):
+            notimage = "Pattern() takes an image, not a canvas"
+            raise DeviceError(notimage)
+
+        # adjustments to the tiling, applied at its origin, and a pattern() tile's size
+        if isinstance(img, Pattern):
+            tile, self._transform, self._size = img._image, img._transform.copy(), img._size
         else:
-            from .image import Image, Snapshot
-            src = img._image if isinstance(img, Pattern) else img
-            if isinstance(src, Image) and not placed:
-                self._image = src.copy() # tiled from where it would draw
-            elif isinstance(src, Snapshot) or hasattr(src, 'commit'):
-                self._image = Snapshot(src, *coords, **placement) # a canvas tiles its vectors
-            else:
-                self._image = Image(src, *coords, **placement) # placed as image(src, ...) would be
+            tile, self._transform, self._size = img, Transform(), None
+
+        placement = {k: v for k, v in dict(x=x, y=y, width=width, height=height).items() if v is not None}
+        if isinstance(tile, Image) and not (coords or placement):
+            self._image = tile.copy() # tiled from where it would draw
+        elif isinstance(tile, Snapshot):
+            self._image = Snapshot(tile, *coords, **placement) # a pattern() tile, moved
+        else:
+            self._image = Image(tile, *coords, **placement) # placed as image(tile, ...) would be
+
+    def _get_transform(self):
+        return self._transform
+    def _set_transform(self, transform):
+        self._transform = Transform(transform)
+    transform = property(_get_transform, _set_transform, doc="the adjustments applied to the tiling at its origin")
+
+    def translate(self, x=0, y=0):
+        """Shift the tiling and return the pattern"""
+        self._transform.translate(x, y)
+        return self
+
+    def rotate(self, arg=None, **opts):
+        """Rotate the tiling around its origin and return the pattern"""
+        self._transform.rotate(arg, **opts)
+        return self
+
+    def scale(self, x=1, y=None):
+        """Scale the tiling from its origin and return the pattern"""
+        self._transform.scale(x, y)
+        return self
+
+    def skew(self, x=0, y=0):
+        """Skew the tiling at its origin and return the pattern"""
+        self._transform.skew(x, y)
+        return self
 
     @property
     def cgColor(self):
         # cache 'tiles' (based on the pattern's matrix & ink) on the source Image itself
         frame = gfx._state.frame
-        matrix = CGAffineTransformConcat(self._image._screen_matrix, gfx._state.base_ctm)
+        placed = CGAffineTransformConcat(self._image._screen_matrix, gfx._state.base_ctm)
+        matrix = CGAffineTransformConcat(tuple(self._transform.matrix), placed)
         key = tuple(matrix), gfx._state.output.ink, frame and frame.output
         tiles = self._image._tiles
         try:
@@ -598,11 +631,11 @@ class Pattern(object):
         except KeyError:
             pass
 
-        # the tile draws the canvas's grobs/image's vector rep (avoiding the NSImage which would rasterize it)
+        # the tile draws a pattern() block's grobs/image's vector rep (avoiding the NSImage which would rasterize it)
         from .image import PDSVGImageRep, Snapshot
         snapshot = self._image._canvas if isinstance(self._image, Snapshot) else None
         if snapshot is not None:
-            size, vectors, rep = snapshot.pagesize, [], None
+            size, vectors, rep = self._size, [], None
         else:
             size = self._image._nsImage.size()
             cmyk = frame.output.cmyk_space if frame is not None else None
@@ -622,6 +655,7 @@ class Pattern(object):
             try:
                 if snapshot is not None:
                     CGContextConcatCTM(port, flip)
+                    CGContextClipToRect(port, ((0, 0), size)) # tiles end at the size pattern() gave them
                     snapshot.draw() # re-enters the render lock
                 elif vectors:
                     if isinstance(rep, NSPDFImageRep):

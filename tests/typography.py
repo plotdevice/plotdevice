@@ -592,9 +592,8 @@ class TypographyTests(PlotDeviceTestCase):
                 with clip(glyphs.path):
                     rect(0, 0, 220, 120, fill=paint)
             return bytes(CGDataProviderCopyData(CGImageGetDataProvider(_ctx.canvas.commit()._render_to_cgimage(1.0, dpr))))
-        size(40, 40)
-        oval(5, 5, 30, 30, fill='teal')
-        tile = Pattern(_ctx.canvas)
+        with pattern(40, 40) as tile:
+            oval(5, 5, 30, 30, fill='teal')
         plaid = 'tests/_in/plaid.png'
         for at in ((10, 90), (10, 10, 180)): # one line, then a block
             for dpr in (1.0, 2.0):
@@ -608,12 +607,11 @@ class TypographyTests(PlotDeviceTestCase):
                     self.assertLess(off, len(inside) / 100, (at, dpr)) # a bitmap tile's seams may resample differently
 
     def test_pattern_filled_text_stays_vector_in_pdfs(self):
-        # svg & canvas patterns fill glyphs as vectors, and the text stays text
+        # svg patterns & pattern() tiles fill glyphs as vectors, and the text stays text
         import re
         from plotdevice import _ctx
-        size(40, 40)
-        oval(5, 5, 30, 30, fill='teal')
-        tile = Pattern(_ctx.canvas)
+        with pattern(40, 40) as tile:
+            oval(5, 5, 30, 30, fill='teal')
         for paint in (tile, Pattern('tests/_in/vector-fill.svg', width=30)):
             for at in ((10, 90), (10, 10, 180)):
                 clear(all)

@@ -211,10 +211,13 @@ class FrameTests(PlotDeviceTestCase):
         size(100, 50)
         background('white')
         rect(0, 0, 50, 25, fill='red')
-        snapshot, tile = Image(_ctx.canvas), Pattern(_ctx.canvas)
+        snapshot = Image(_ctx.canvas)
         original = _pixels(_ctx.canvas.commit()._render_to_cgimage(1.0, 2.0))
+        with pattern(100, 50) as tile:
+            rect(0, 0, 100, 50, fill='white')
+            rect(0, 0, 50, 25, fill='red')
 
-        # both are exact at 2x: the image as a 2x bitmap, the pattern by drawing the canvas's vectors
+        # both are exact at 2x: the image as a 2x bitmap, the pattern by drawing the same shapes as vectors
         draws = [(lambda: image(snapshot, 0, 0), 1), (lambda: rect(0, 0, 100, 50, fill=tile), 0)]
         for draw, bitmaps in draws:
             clear(all)
@@ -276,11 +279,8 @@ class FrameTests(PlotDeviceTestCase):
         inner = plot(_ctx.canvas, 0, 0)
         frames = {}
         for name, draw in (('plotted', lambda: plot(inner, 10, 10)), ('direct', lambda: oval(15, 15, 30, 30, fill='teal'))):
-            clear(all)
-            size(60, 60)
-            background(None)
-            draw()
-            tile = Pattern(_ctx.canvas)
+            with pattern(60, 60) as tile:
+                draw()
             clear(all)
             size(200, 150)
             rect(0, 0, 200, 150, fill=tile)
@@ -317,7 +317,7 @@ class FrameTests(PlotDeviceTestCase):
         self.assertLessEqual(max(abs(a - b) for a, b in zip(bitmap, _pixels(CGBitmapContextCreateImage(ctx)))), 8)
 
     def test_vector_images_stay_vectors_in_plotted_and_tiled_canvases(self):
-        # svg & pdf images inside a canvas that's plotted or used as a pattern are written as vectors, as on the page
+        # svg & pdf images inside a plotted canvas or a pattern() tile are written as vectors, as on the page
         import re
         for src in ('tests/_in/vector-fill.svg', 'tests/_in/tiny-triangle.pdf'):
             clear(all)
@@ -325,7 +325,9 @@ class FrameTests(PlotDeviceTestCase):
             background(None)
             image(src, 5, 5, width=50)
             snapshot = plot(_ctx.canvas, 0, 0)
-            for draw in (lambda: plot(snapshot, 10, 10, width=80), lambda: rect(0, 0, 200, 150, fill=Pattern(snapshot))):
+            with pattern(60, 60) as tile:
+                image(src, 5, 5, width=50)
+            for draw in (lambda: plot(snapshot, 10, 10, width=80), lambda: rect(0, 0, 200, 150, fill=tile)):
                 clear(all)
                 size(200, 150)
                 draw()

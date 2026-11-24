@@ -213,7 +213,7 @@ class Context(object):
         """
         if args or kwargs:
             clear = len(args) == 1 and args[0] is None
-            self.canvas.background = None if clear else self._color_arg(args, kwargs, 'background')
+            self.canvas.background = None if clear else self._color_arg(args, kwargs, for_command='background')
         return self.canvas.background
 
     def outputmode(self, mode=None):
@@ -805,7 +805,7 @@ class Context(object):
         if args and args[0] is None:
             return self.nofill()
         if args or kwargs:
-            clr = self._color_arg(args, kwargs, 'fill')
+            clr = self._color_arg(args, kwargs, for_command='fill')
             setattr(clr, '_rollback', dict(fill=self._fillcolor))
             self._fillcolor = clr._installed = clr.copy()
             return clr
@@ -841,51 +841,72 @@ class Context(object):
         if args and args[0] is None:
             return self.nostroke()
         if args or kwargs:
-            clr = self._color_arg(args, kwargs, 'stroke')
+            clr = self._color_arg(args, kwargs, for_command='stroke')
             setattr(clr, '_rollback', dict(stroke=self._strokecolor))
             self._strokecolor = clr._installed = clr.copy()
             return clr
         return self._strokecolor
 
-    def _color_arg(self, args, kwargs, command):
+    @contextmanager
+    def pattern(self, width, height):
+        """Draw a tile in a `with` block and return it as a Pattern for fill(), stroke(), or background()"""
+        tile = Canvas(self.canvas.width, self.canvas.height, self.canvas.unit) # use the main canvas's size, so WIDTH & HEIGHT don't change
+        tile.background = None
+        swatch = Pattern.__new__(Pattern) # filled in once the tile is drawn
+
+        # draw into the tile in its own coordinates, keeping the rest of the graphics state
+        rollback = dict(canvas=self.canvas, _path=self._path, _transform=self._transform, _transformmode=self._transformmode)
+        self.canvas, self._path, self._transform = tile, None, Transform()
+        try:
+            yield swatch
+        finally:
+            for attr, val in rollback.items():
+                setattr(self, attr, val)
+        swatch._image = Snapshot(tile) # placed by the outer transform
+        swatch._image.transformmode = CORNER # at the tiling's origin
+        swatch._transform, swatch._size = Transform(), Size(width * tile.unit.basis, height * tile.unit.basis)
+
+    def _color_arg(self, args, kwargs=None, for_command=None):
         # the Pattern, Gradient, or Color a background(), fill(), or stroke() call describes
+        kwargs = kwargs or {}
         if not args:
             Color.validate({arg: val for arg, val in kwargs.items() if arg not in Gradient.kwargs})
-            nocolor = "%s() takes '%s' only with a color" % (command, "', '".join(kwargs))
+            nocolor = "%s() takes '%s' only with a color" % (for_command, "', '".join(kwargs))
             raise DeviceError(nocolor)
 
-        src = args[0]
+        src, alone = args[0], len(args) == 1 and not kwargs
+        is_image = isinstance(src, Image) and not isinstance(src, Snapshot) # a plotted canvas isn't a pattern
         is_path = isinstance(src, str) and (src.startswith('http') or exists(expanduser(src)))
-        if isinstance(src, (Image, Pattern, Canvas)) or is_path:
-            if len(args) > 1 or kwargs:
-                badimage = "%s() takes an image as its only argument" % command
+        if is_image or is_path or isinstance(src, Pattern):
+            if not alone:
+                badimage = "%s() takes an image as its only argument" % for_command
                 raise DeviceError(badimage)
-        if isinstance(src, Canvas):
-            return Pattern(src) # tiles its vectors as of now
-        if isinstance(src, Image):
-            self.canvas.clear(src) # remove the image drawn as a side effect by `image(pth)`
-            return Pattern(src) # use the image for just the pattern instead
-        if is_path:
-            return Pattern(src)
-        if isinstance(src, Pattern):
-            return src.copy() # make sure each use of a Pattern gets its own rollback
-
+            if is_image:
+                self.canvas.clear(src) # remove the image drawn as a side effect by `image(pth)`
+            return Pattern(src) # make sure each use of a Pattern gets its own rollback
         if isinstance(src, Gradient):
-            if len(args) > 1 or kwargs:
-                badgradient = "%s() takes a Gradient object as its only argument (its steps, angle and center are set when it's created)" % command
+            if not alone:
+                badgradient = "%s() takes a Gradient object as its only argument (its steps, angle and center are set when it's created)" % for_command
                 raise DeviceError(badgradient)
             return src.copy() # make sure each use of a Gradient gets its own rollback
 
-        several_colors = len(args) > 1 and all(Color.recognized(c) for c in args)
-        gradient_args = [arg for arg in kwargs if arg in Gradient.kwargs]
-        if several_colors:
+        is_color = numlike(src) or src is None or src in (RGB, HSV, CMYK, GREY) or Color.recognized(src)
+        if not (is_color or isinstance(src, (NSColor, CGColorRef))):
+            if isinstance(src, str):
+                notfound = "%r isn't a color name, hex code, or image file" % src
+                raise DeviceError(notfound)
+            notcolor = "%s() takes a color, an image, or a pattern (not %s)" % (for_command, type(src).__name__)
+            raise DeviceError(notcolor)
+
+        if len(args) > 1 and all(Color.recognized(c) for c in args):
             unknown = [arg for arg in kwargs if arg not in Gradient.kwargs]
             if unknown:
                 badarg = "Unknown Gradient argument%s '%s'" % ('' if len(unknown)==1 else 's', "', '".join(unknown))
                 raise DeviceError(badarg)
             return Gradient(*args, **kwargs)
+        gradient_args = [arg for arg in kwargs if arg in Gradient.kwargs]
         if gradient_args:
-            nogradient = "%s() takes '%s' only with two or more colors (for a gradient)" % (command, "', '".join(gradient_args))
+            nogradient = "%s() takes '%s' only with two or more colors (for a gradient)" % (for_command, "', '".join(gradient_args))
             raise DeviceError(nogradient)
         return Color(*args, **kwargs)
 

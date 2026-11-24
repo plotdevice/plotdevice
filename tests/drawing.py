@@ -597,16 +597,19 @@ class DrawingTests(PlotDeviceTestCase):
             rect(80,20,50,50)
 
     def test_stroke_takes_images_and_paths(self):
-        # stroke() makes a pattern from an image or a path, as fill() does
+        # stroke() makes a pattern from an image or a path, as fill() does, and so do the stroke= & fill= kwargs
         from plotdevice import _ctx
         from Quartz import CGDataProviderCopyData, CGImageGetDataProvider
-        def drawn(*args):
+        def drawn(*args, inline=False):
             clear(all)
             size(100, 100)
             nofill()
-            stroke(*args)
             strokewidth(20)
-            rect(20, 20, 60, 60)
+            if inline:
+                rect(20, 20, 60, 60, stroke=args[0])
+            else:
+                stroke(*args)
+                rect(20, 20, 60, 60)
             frame = _ctx.canvas.commit()
             pixels = memoryview(CGDataProviderCopyData(CGImageGetDataProvider(frame._render_to_cgimage(1.0, 1.0)))).tobytes()
             return len(frame.grobs), pixels
@@ -614,6 +617,14 @@ class DrawingTests(PlotDeviceTestCase):
         made = drawn(Pattern(path))
         self.assertEqual(drawn(path), made)
         self.assertEqual(drawn(image(path)), made) # the image isn't also drawn on its own
+        for src in (path, Pattern(path)):
+            self.assertEqual(drawn(src, inline=True), made)
+        self.assertEqual(drawn(image(path), inline=True), made)
+        with pattern(10, 10) as tile:
+            oval(0, 0, 10, 10)
+        self.assertIsInstance(rect(0, 0, 10, 10, fill=tile).fill, Pattern)
+        self.assertIsInstance(text('Hm', 0, 30, fill=path).fill, Pattern)
+        self.assertIsInstance(stylesheet('tiled', fill=tile)['fill'], Pattern)
 
     def test_patterns_tile_from_where_their_image_would_draw(self):
         # a pattern's tiles follow its image's position & size, at the render's scale
@@ -656,13 +667,13 @@ class DrawingTests(PlotDeviceTestCase):
             Pattern(path, angle=45)
 
     def test_vector_patterns_stay_vectors_in_pdfs(self):
-        # svg, pdf & canvas patterns draw their shapes rather than a bitmap
+        # svg, pdf & pattern() tiles draw their shapes rather than a bitmap
         import re
         from plotdevice import _ctx
-        size(60, 40)
-        oval(5, 5, 30, 30, fill='teal')
-        text('Hi', 30, 30, size=20)
-        tiles = [Pattern(_ctx.canvas), Pattern('tests/_in/vector-fill.svg'), Pattern('tests/_in/tiny-triangle.pdf')]
+        with pattern(60, 40) as drawn:
+            oval(5, 5, 30, 30, fill='teal')
+            text('Hi', 30, 30, size=20)
+        tiles = [drawn, Pattern('tests/_in/vector-fill.svg'), Pattern('tests/_in/tiny-triangle.pdf')]
         for tile in tiles:
             clear(all)
             size(200, 200)
@@ -672,23 +683,23 @@ class DrawingTests(PlotDeviceTestCase):
             self.assertEqual(len(re.findall(rb'/Subtype\s*/Image', pdf)), 0)
             self.assertEqual(len(re.findall(rb'/PatternType', pdf)), 1) # the background and rect share a tile
 
-    def test_canvas_pattern_shadows_match_in_pdfs(self):
-        # a canvas tile's shadows point and scale the same way in a PDF as in a bitmap
+    def test_pattern_shadows_match_in_pdfs(self):
+        # a pattern() tile's shadows point and scale the same way in a PDF as in a bitmap
         from plotdevice import _ctx
         from Quartz import (CGPDFDocumentCreateWithProvider, CGDataProviderCreateWithCFData, CGPDFDocumentGetPage,
                             CGContextDrawPDFPage, CGBitmapContextCreate, CGBitmapContextCreateImage, CGContextScaleCTM,
                             CGColorSpaceCreateWithName, kCGColorSpaceDisplayP3, kCGImageAlphaPremultipliedFirst,
                             kCGBitmapByteOrder32Host, CGDataProviderCopyData, CGImageGetDataProvider)
-        size(100, 80)
-        background(None)
-        with shadow('black', blur=4, offset=3):
-            oval(15, 15, 40, 40, fill='teal')
-        snapshot = plot(_ctx.canvas, 0, 0)
-        clear(all)
         size(200, 150)
         background('white')
+        with transform():
+            translate(10, 10)
+            scale(1.5)
+            with pattern(100, 80) as tile:
+                with shadow('black', blur=4, offset=3):
+                    oval(15, 15, 40, 40, fill='teal')
         with clip(rect(10, 10, 150, 120, plot=False)):
-            rect(0, 0, 200, 150, fill=Pattern(snapshot, 10, 10, width=150))
+            rect(0, 0, 200, 150, fill=tile)
         frame = _ctx.canvas.commit()
         bitmap = memoryview(CGDataProviderCopyData(CGImageGetDataProvider(frame._render_to_cgimage(1.0, 2.0)))).tobytes()
         doc = CGPDFDocumentCreateWithProvider(CGDataProviderCreateWithCFData(frame._getImageData('pdf')))
@@ -699,23 +710,32 @@ class DrawingTests(PlotDeviceTestCase):
         pdf = memoryview(CGDataProviderCopyData(CGImageGetDataProvider(CGBitmapContextCreateImage(ctx)))).tobytes()
         self.assertLessEqual(max(abs(a - b) for a, b in zip(bitmap, pdf)), 8)
 
-    def test_canvases_tile_vectors_and_their_images_bitmaps(self):
-        # fill(canvas) draws its shapes into the tiles, fill(image(canvas)) its 2x snapshot
+    def test_canvases_tile_as_bitmaps(self):
+        # Image(canvas) tiles its 2x snapshot and pattern() tiles vectors, while the canvas itself isn't a fill
         import re
         from plotdevice import _ctx
         size(60, 40)
         background(None)
         oval(5, 5, 30, 30, fill='teal')
         canvas = _ctx.canvas
-        vectors, bitmap = Pattern(canvas), Pattern(image(canvas, plot=False))
-        for paint, rasterized in ((vectors, False), (bitmap, True)):
+        with pattern(60, 40) as vectors:
+            oval(5, 5, 30, 30, fill='teal')
+        for paint, rasterized in ((vectors, False), (Pattern(Image(canvas)), True)):
             clear(all)
             size(200, 200)
             rect(20, 20, 160, 160, fill=paint)
             pdf = bytes(_ctx.canvas.commit()._getImageData('pdf'))
             self.assertEqual(bool(re.findall(rb'/Subtype\s*/Image', pdf)), rasterized)
-        with self.assertRaisesRegex(DeviceError, "takes an image as its only argument"):
-            fill(canvas, 'red')
+        snapshot = plot(canvas, 0, 0)
+        for paint in (canvas, snapshot, object()):
+            with self.assertRaisesRegex(DeviceError, r"fill\(\) takes a color, an image, or a pattern \(not %s\)" % type(paint).__name__):
+                fill(paint)
+        with self.assertRaisesRegex(DeviceError, r"stroke\(\) takes a color, an image, or a pattern"):
+            rect(0, 0, 10, 10, stroke=canvas)
+        with self.assertRaisesRegex(DeviceError, "isn't a color name, hex code, or image file"):
+            fill('tests/_in/missing.png')
+        with self.assertRaisesRegex(DeviceError, "takes an image, not a canvas"):
+            Pattern(canvas)
 
     def test_fills_from_one_image_share_a_tile(self):
         # each fill() makes a new Pattern, but they all draw the image's one tile
@@ -731,6 +751,71 @@ class DrawingTests(PlotDeviceTestCase):
             rect(x, 20, 40, 160)
         pdf = bytes(_ctx.canvas.commit()._getImageData('pdf'))
         self.assertEqual(len(re.findall(rb'/PatternType', pdf)), 1)
+
+    def test_patterns(self):
+        # pattern() tiles what's drawn in its block, cut at the tile's edges at any scale, and the transform methods move the tiling
+        from plotdevice import _ctx
+        from Quartz import CGDataProviderCopyData, CGImageGetDataProvider
+        def rendered(dpr=1.0):
+            frame = _ctx.canvas.commit()
+            return memoryview(CGDataProviderCopyData(CGImageGetDataProvider(frame._render_to_cgimage(1.0, dpr)))).tobytes()
+        def drawn(paint, dpr=1.0):
+            clear(all)
+            size(100, 100)
+            rect(0, 0, 100, 100, fill=paint)
+            return rendered(dpr)
+        def motif():
+            oval(4, 4, 24, 24, fill='teal')
+            line(0, 32, 32, 0, stroke='black', nib=2)
+
+        # a block keeps the current style but clears the transform, and leaves the canvas & its size alone
+        with pattern(32, 32) as tile:
+            motif()
+        clear(all)
+        size(100, 100)
+        kept = rect(0, 0, 5, 5)
+        translate(13, 7)
+        fill('teal')
+        outside = tuple(transform().matrix)
+        with pattern(32, 32) as block:
+            self.assertEqual((fill(), tuple(transform().matrix), WIDTH, HEIGHT), (Color('teal'), (1, 0, 0, 1, 0, 0), 100, 100))
+            clear() # the tile, not the canvas
+            motif()
+        self.assertEqual((tuple(transform().matrix), list(_ctx.canvas)), (outside, [kept]))
+        self.assertEqual(tuple(block._image.transform.matrix), outside) # tiled from where the block began
+        with self.assertRaises(ZeroDivisionError):
+            with pattern(20, 20):
+                1 / 0
+        self.assertEqual((tuple(transform().matrix), WIDTH), (outside, 100))
+        reset()
+        self.assertEqual(drawn(block.copy().translate(-13, -7), 2.0), drawn(tile, 2.0))
+
+        # whatever spills past a tile's edge is cut off there, at every scale
+        with transform():
+            scale(.1)
+            with pattern(320, 320) as spilled:
+                scale(10)
+                oval(4, 4, 24, 24, fill='teal') # scaled around its own center, so it reaches past the tile's corner
+        for dpr in (1.0, 3.0):
+            pixels, w = drawn(spilled, dpr), int(100 * dpr)
+            red = lambda x, y: pixels[(int(y * dpr) * w + int(x * dpr)) * 4 + 2]
+            self.assertEqual((red(5, 5), red(30, 30)), (0, 255), dpr) # teal inside the tile, white where the rest would have spilled
+
+        # the methods chain, match making the tile under that transform, and leave earlier fills as they were
+        with transform():
+            translate(7, 3)
+            rotate(30)
+            scale(.5)
+            with pattern(32, 32) as turned:
+                motif()
+        moved = tile.copy().translate(7, 3).rotate(30).scale(.5)
+        self.assertEqual(drawn(moved), drawn(turned))
+        self.assertIs(moved.skew(5), moved)
+        before = drawn(tile)
+        tile.rotate(45)
+        self.assertEqual(rendered(), before)
+        tile.transform = Transform()
+        self.assertEqual(drawn(tile), before)
 
     @reference('drawing/background.png')
     def test_background(self):

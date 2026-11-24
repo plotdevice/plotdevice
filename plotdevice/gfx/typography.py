@@ -8,7 +8,7 @@ from ..lib.cocoa import *
 
 from plotdevice import DeviceError
 from .atoms import StyleMixin
-from .colors import Color, Pattern
+from .colors import Color, Gradient, Pattern
 from ..util import _copy_attrs
 from ..lib.foundry import *
 
@@ -385,9 +385,9 @@ class Stylesheet(object):
             spec.update(fontspec(*args, **kwargs))
             color = kwargs.get('fill')
             if color and not isinstance(color, (Color, Pattern)):
-                if isinstance(color, (str, int, float)):
-                    color = (color,)
-                color = Color(*color)
+                color = _ctx._color_arg((color,), for_command='fill')
+                if isinstance(color, Gradient):
+                    color = Color(color) # text uses the gradient's first color
             if color:
                 spec['fill'] = color
             self._styles = dict(self._styles)
