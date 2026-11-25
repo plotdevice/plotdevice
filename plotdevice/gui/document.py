@@ -519,42 +519,39 @@ class ScriptController(NSWindowController):
 
     @objc.python_method
     def _runSource(self, source):
-        # Compile the script and run its global scope
+        # compile the script and run its global scope
         self.vm.source = source
         success = self.invoke(None)
 
-        # Display the dashboard if the var() command was called
-        self.vm.params = self.vm.vars
-        self.dashboardController.updateInterface()
-
-        # Run the setup routine (if it exists)
         if success:
+            # display the dashboard if the var() command was called
+            self.vm.params = self.vm.vars
+            self.dashboardController.updateInterface()
+
+            # Run the setup routine (if it exists)
             success = self.invoke("setup")
 
+        # exit early if the script crashed or is a non-animation
         if not success or not self.vm.animated:
             # don't mess with the gui window-state if running in fullscreen until the
             # user explicitly cancels with esc or cmd-period
             if success and not self.fullScreen:
                 self.stopScript()
-
             return # either way, the run is complete
 
-        # Check whether we are dealing with animation
-        if self.vm.animated:
-            if not self.vm.crashed:
-                # calling speed(0) just draws the first frame, so bail out before repeating
-                if self.vm.speed<=0:
-                    return self.step()
+        # animations with speed(0) just draw the first frame, so bail out before repeating
+        if self.vm.speed<=0:
+            return self.step()
 
-                # shift the focus so we can catch mouse events in the canvas
-                window = self.currentView.window()
-                window.makeFirstResponder_(self.currentView)
+        # shift the focus so we can catch mouse events in the canvas
+        window = self.currentView.window()
+        window.makeFirstResponder_(self.currentView)
 
-                # Start the timer
-                self.animationTimer = FrameClock(self.currentView, self, 'tick:', self.vm.speed)
+        # Start the timer
+        self.animationTimer = FrameClock(self.currentView, self, 'tick:', self.vm.speed)
 
-                # enable the stop button in the toolbar
-                self.setToolbarMode_("play")
+        # enable the stop button in the toolbar
+        self.setToolbarMode_("play")
 
     def tick_(self, sender):
         """Draw a frame if the FrameClock says one is due"""

@@ -304,18 +304,21 @@ class DashboardController(NSObject):
     def updateInterface(self):
         params = self.script.vm.params
         for name, widget in self.rows.items():
-            if name not in params:
+            # drop rows for vars that were removed or had their type changed
+            if name not in params or params[name].type is not widget.type:
                 widget.removeFromSuperview()
-                self.script.vm.namespace.pop(name)
+                if widget.type is TEXT:
+                    widget.control.setDelegate_(None)
 
         new_rows = OrderedDict()
         for name, var in params.items():
-            try:
-                new_rows[name] = self.rows[name]
-                new_rows[name].updateConfig(var)
-            except KeyError:
-                new_rows[name] = DashboardRow.alloc().initWithVariable_forDelegate_(var, self)
-                self.panel.contentView().addSubview_(new_rows[name])
+            row = self.rows.get(name)
+            if row is not None and row.type is var.type:
+                row.updateConfig(var)
+            else:
+                row = DashboardRow.alloc().initWithVariable_forDelegate_(var, self)
+                self.panel.contentView().addSubview_(row)
+            new_rows[name] = row
         self.rows = new_rows
 
         if not self.rows:

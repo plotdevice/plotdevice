@@ -3,6 +3,7 @@ import os
 import re
 import json
 import objc
+import traceback
 from objc import super
 from time import time
 from ..lib.cocoa import *
@@ -242,7 +243,10 @@ class EditorView(NSView):
         def done(value, error):
             if value is not None:
                 self._last_source = value
-            callback(self._last_source)
+            try: # an unhandled exception would abort the app, so report it instead
+                callback(self._last_source)
+            except Exception:
+                traceback.print_exc()
         self.webview.evaluateJavaScript_completionHandler_('editor.source();', done)
 
     def fontChanged(self, note=None):
