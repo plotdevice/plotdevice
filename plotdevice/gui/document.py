@@ -243,14 +243,6 @@ class ScriptController(NSWindowController):
 
         # wire up the export-status widget in the title bar
         self.statusViewItem.setView_(self.statusView)
-
-        # the run & stop-animation buttons share a border on macos 26+
-        if NSProcessInfo.processInfo().isOperatingSystemAtLeastVersion_((26, 0, 0)):
-            for item in self.imageToolbar.items():
-                item.setBordered_(False)
-            for item in self.animToolbar.items():
-                if item.itemIdentifier() == 'export':
-                    item.setBordered_(False)
         self.setToolbarMode_('stop')
 
         # sign up for autoresume on quit-and-relaunch (but only if this isn't console.py)
