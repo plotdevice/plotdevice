@@ -254,7 +254,7 @@ class DashboardController(NSObject):
 
     def awakeFromNib(self):
         self.panel.contentView().setFlipped_(True)
-        self.panel.contentView().setMaterial_(NSVisualEffectMaterialHUDWindow)
+        self.panel.contentView().setMaterial_(NSVisualEffectMaterialPopover)
         self.rows = OrderedDict()
         self.positioned = False
         self.editing = False # edits are arriving in a burst
@@ -329,12 +329,13 @@ class DashboardController(NSObject):
             label_w = max([v.label_w for v in self.rows.values()])
             button_w = max([v.button_w for v in self.rows.values()])
             num_w = max([v.num_w for v in self.rows.values()])
-            ph = len(self.rows) * 30 + 30
+            ch = len(self.rows) * 30 + 15
             pw = label_w + 15 + max(button_w, 200) + num_w
             col = label_w + 15
 
-            self.panel.setMinSize_( (pw, ph))
-            self.panel.setMaxSize_( (pw * 5, ph))
+            self.panel.setContentMinSize_( (pw, ch))
+            self.panel.setContentMaxSize_( (pw * 5, ch))
+            ph = self.panel.frameRectForContentRect_(((0, 0), (pw, ch))).size.height
 
             needs_resize = pSize.width < pw or pSize.height != ph
             pw = max(pw, pSize.width)
