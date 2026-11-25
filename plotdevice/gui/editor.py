@@ -52,12 +52,18 @@ class DraggyWebView(WKWebView):
             return True
         return False
 
-    def willOpenMenu_withEvent_(self, menu, event):
-        # omit everything from context menu except Cut/Copy/Paste (+ Inspect Element)
-        keep = ('WKMenuItemIdentifierCut', 'WKMenuItemIdentifierCopy',
-                'WKMenuItemIdentifierPaste', 'WKMenuItemIdentifierInspectElement')
+    def menuDidBeginTracking_(self, note):
+        # bail out for all menus except the context menu corresponding to this window's editor
+        menu, event = note.object(), NSApp().currentEvent()
+        is_editor_menu = any((item.identifier() or '').startswith('WKMenuItemIdentifier') for item in menu.itemArray())
+        if not is_editor_menu or event is None or event.window() != self.window():
+            return
+
+        # omit everything from the context menu except Cut/Copy/Paste (+ Inspect Element)
+        keep = ('WKMenuItemIdentifierCopy', 'WKMenuItemIdentifierPaste', 'WKMenuItemIdentifierInspectElement')
         for item in list(menu.itemArray()):
-            if item.identifier() not in keep:
+            cut = item.tag() == 13 # webkit's tag for Cut (whose identifier isn't reliable)
+            if item.identifier() not in keep and not cut:
                 menu.removeItem_(item)
 
         # read _doc_target to get the tokens currently targeted by the mouse and caret
@@ -125,6 +131,7 @@ class EditorView(NSView):
         nc.addObserver_selector_name_object_(self, "bindingsChanged", "BindingsChanged", None)
         nc.addObserver_selector_name_object_(self, "scrollerStyleChanged", NSPreferredScrollerStyleDidChangeNotification, None)
         nc.addObserver_selector_name_object_(self, "insertDroppedFiles:", "DropOperation", self.webview)
+        nc.addObserver_selector_name_object_(self.webview, "menuDidBeginTracking:", NSMenuDidBeginTrackingNotification, None)
         self._edits = 0
         self._last_source = ''
         self._refresh()
@@ -171,6 +178,7 @@ class EditorView(NSView):
         self.webview.setNavigationDelegate_(None)
         nc = NSNotificationCenter.defaultCenter()
         nc.removeObserver_(self)
+        nc.removeObserver_(self.webview)
         self._doers = self._undo_mgr = self.jumpPanel = self.jumpLine = None
 
     def webView_didFinishNavigation_(self, sender, nav):

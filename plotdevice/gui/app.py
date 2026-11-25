@@ -34,18 +34,48 @@ class PlotDeviceAppDelegate(NSObject):
         except OSError: pass
         except IOError: pass
 
+    @objc.python_method
+    def hideIcons(self, menu):
+        # opt out of Tahoe's menu icon travesty except for the window-tiling submenus where they're actually useful
+        if any(not item.action().startswith(('_zoom', '_tile')) for item in menu.itemArray() if item.action()):
+            for item in menu.itemArray():
+                if item.respondsToSelector_("setPreferredImageVisibility:"):
+                    item.setPreferredImageVisibility_(2) # NSMenuItemImageVisibilityHidden, which our SDK predates
+                if item.hasSubmenu():
+                    self.hideIcons(item.submenu())
+
+    def menuDidAddItem_(self, note):
+        item = note.object().itemAtIndex_(note.userInfo()["NSMenuItemIndex"])
+
+        # catch AppKit's automatically populated menus (e.g., Window) and remove their icons
+        root = note.object()
+        while root.supermenu():
+            root = root.supermenu()
+        if root == NSApp().mainMenu():
+            self.hideIcons(note.object())
+
+        # hide AutoFill in the Edit menu and context menus
+        inserts = [NSSelectorFromString(s) for s in ("_handleInsertFromContactsCommand:",
+                   "_handleInsertFromPasswordsCommand:", "_handleInsertFromCreditCardsCommand:")]
+        if item.hasSubmenu() and any(sub.action() in inserts for sub in item.submenu().itemArray()):
+            item.setHidden_(True)
+
+    def menuDidBeginTracking_(self, note):
+        # re-hide icons each time the menu opens (since AppKit will auto-restore some of them)
+        if note.object() == NSApp().mainMenu():
+            self.hideIcons(note.object())
+
     def applicationSupportsSecureRestorableState_(self, app):
         return True
 
+    def applicationWillFinishLaunching_(self, note):
+        # filter menu items as they're added, hiding AutoFill and removing icons
+        nc = NSNotificationCenter.defaultCenter()
+        nc.addObserver_selector_name_object_(self, "menuDidAddItem:", NSMenuDidAddItemNotification, None)
+        nc.addObserver_selector_name_object_(self, "menuDidBeginTracking:", NSMenuDidBeginTrackingNotification, None)
+
     def applicationDidFinishLaunching_(self, note):
         mm=NSApp().mainMenu()
-
-        # disable the start-dictation item in the edit menu
-        edmenu = mm.itemAtIndex_(2).submenu()
-        for it in edmenu.itemArray():
-            action = it.action()
-            if action in (NSSelectorFromString("startDictation:"), ):
-                edmenu.removeItem_(it)
 
         # add a hidden item to the menus that can be triggered internally by the editor
         for menu in mm.itemArray()[2:5]:
