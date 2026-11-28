@@ -39,10 +39,14 @@ def font_encoding(psname):
 def font_face(psname):
     """Return a Face tuple given a psname"""
     fam = LIBRARY.parent_fam(psname)
-    for face in LIBRARY.list_fam(fam):
+    faces = LIBRARY.list_fam(fam)
+    if psname not in [f.psname for f in faces] and font_exists(psname):
+        LIBRARY.adopt(psname) # a second copy of an installed style is left out of its family
+        faces = LIBRARY.list_fam(fam)
+    for face in faces:
         if face.psname == psname:
             return face
-    notfound = 'Font: no matches for Postscript name "%s"'%basis
+    notfound = 'Font: no matches for Postscript name "%s"'%psname
     raise DeviceError(notfound)
 
 def family_names():
@@ -109,6 +113,7 @@ def font_axes(*args, **kwargs):
         face = font_face(basis)
         for axis in ('family','weight','width','variant','italic'):
             spec.setdefault(axis, getattr(face, axis))
+        spec['face'] = basis # used as is unless the other attributes differ
 
     # search the positional args for either name/size or a Font object
     # we want the kwargs to have higher priority, so setdefault everywhere...
@@ -359,9 +364,9 @@ re_italic = re.compile(r'^(?:(italic|oblique|slanted)|it(a(l(ics?)?)?)?)$', re.I
 ns_traits = {"bold":2,"compressed":512,"condensed":64,"expanded":32,"fixedpitch":1024,"italic":1,"narrow":16,"nonstandardcharset":8,"poster":256,"smallcaps":128,"unbold":4,"unitalic":16777216}
 std_branding = 'adobe','std','pro','mt','ms','itc','let','tt'
 std_weights = [
-   [], ["ultralight"], ["thin"], ["light", "extralight"],
+   [], ["ultralight"], ["thin"], ["extralight"], ["light"],
    ["book"], ["regular", "plain", "roman"], ["medium"],
-   ["demi", "demibold"], ["semi", "semibold"], ["bold"],
+   ["demi", "demibold", "semi", "semibold"], ["bold"],
    ["extra", "extrabold"], ["heavy", "heavyface"], ["black", "super", "superbold"],
    ["extrablack", "ultra", "ultrabold", "fat"], ["ultrablack", "obese", "nord"]
 ]
@@ -480,7 +485,7 @@ def parse_display_name(dname):
 
     # search for weighty words in what's left
     weight = None
-    wgt_val = 5
+    wgt_val = standardized('weight', 'regular')[1] # until a weight word turns up
     for i in range(len(elts)-2,-1,-1):
         # first look for modifier+weight combinations
         prefix, suffix = elts[i:i+2]
@@ -517,7 +522,9 @@ class Librarian(object):
     def __init__(self):
         self._fonts = _fm.availableFonts()
         self._families = None # listed on first use, since that takes ~80 ms
+        self._names = None    # every psname, as a set made on first use
         self._members = {} # famname -> [Face(), Face(), ...]
+        self._strays = {}  # famname -> member tuples its family list leaves out
         self._parents = {} # psname -> famname
         self._enc = {}     # psname -> encoding
         self._specs = {}   # spec_dict -> psname
@@ -553,7 +560,9 @@ class Librarian(object):
     @property
     def font_names(self):
         self.refresh()
-        return list(self._fonts)
+        if self._names is None:
+            self._names = frozenset(self._fonts)
+        return self._names
 
     @property
     def _fams(self):
@@ -607,10 +616,26 @@ class Librarian(object):
                 if sanitized(spec['variant']) not in [sanitized(f.variant) for f in faces]:
                     spec['variant'] = None
 
+            # a missing weight falls back like css: from book to medium it tries the nearest of those first (lighter
+            # on a tie) then lighter weights, below book lighter ones first, and above medium heavier ones first
+            want = spec['wgt']
+            book, medium = standardized('weight', 'book')[1], standardized('weight', 'medium')[1]
+            lighter = sorted({f.wgt for f in faces if f.wgt < want}, reverse=True)
+            heavier = sorted({f.wgt for f in faces if f.wgt > want})
+            if book <= want <= medium:
+                band = sorted([w for w in lighter + heavier if book <= w <= medium], key=lambda w: (abs(w - want), w))
+                fallback = band + [w for w in lighter + heavier if w not in band]
+            elif want < book:
+                fallback = lighter + heavier
+            else:
+                fallback = heavier + lighter
+
             def score(axis, f):
                 val = spec[axis]
                 vs = getattr(f,axis)
-                if axis in ('wgt','wid'):
+                if axis == 'wgt':
+                    agree = 1 if val==vs else -(fallback.index(vs) + 1) / (len(fallback) + 1)
+                elif axis == 'wid':
                     w_min, w_max = w_spans[axis]
                     agree = 1 if val==vs else -abs(val-vs) / float(max(w_max-w_min, 1))
                 elif axis == 'variant':
@@ -674,6 +699,14 @@ class Librarian(object):
             return DeviceError(nomatch)
 
 
+    def adopt(self, psname):
+        """Adds an installed face that its family's member list leaves out"""
+        font = NSFont.fontWithName_size_(psname, 12)
+        famname = font.familyName()
+        style = font.fontDescriptor().objectForKey_(NSFontFaceAttribute)
+        self._strays.setdefault(famname, []).append((psname, style, _fm.weightOfFont_(font), _fm.traitsOfFont_(font)))
+        self._members.pop(famname, None)
+
     def list_fam(self, famname, names=False):
         """Returns a sorted list of Face tuples for the fonts in a family"""
 
@@ -681,7 +714,7 @@ class Librarian(object):
         if famname not in self._members:
 
             # ...otherwise build the list of faces
-            all_members = _fm.availableMembersOfFontFamily_(famname)
+            all_members = list(_fm.availableMembersOfFontFamily_(famname)) + self._strays.get(famname, [])
 
             # merge the apple-data and parsed-string info for each face
             fam = []
@@ -738,10 +771,8 @@ class Librarian(object):
                     # start with the set of all faces with a named weight
                     candidates = wgt_map.get(f.wgt,[])
                     if not candidates:
-                        # if the wgt doesn't match any of them, go through them in
-                        # order of distance from the actual value
-                        for wgt in sorted(wgt_map.keys(), key=lambda x:abs(x-f.wgt)):
-                            candidates.extend(wgt_map[wgt])
+                        # if the wgt doesn't match any of them, use the standard name for it
+                        candidates = [std_weights[f.wgt][0].title()]
                     others = [o for o in weighted() if o.weight in candidates]
 
                     # try a strict comparison (vs italic) based on weightless face's width

@@ -64,8 +64,12 @@ class Font(object):
         spec = cur_spec.copy()
         spec.update(new_spec) # our criteria
 
-        # use the combined spec to pick a face then break it into attributes
-        self._face = best_face(spec)
+        # keep the requested (or current) face unless the combined spec changes its attributes
+        face = font_face(spec['face'])
+        axes = ('family','weight','width','variant')
+        same_names = sanitized([spec[a] for a in axes]) == sanitized([getattr(face, a) for a in axes])
+        same_slant = bool(spec['italic']) == face.italic
+        self._face = face if same_names and same_slant else best_face(spec)
         self._metrics = line_metrics(spec)
         self._features = aat_features(spec)
 
@@ -203,6 +207,7 @@ class Font(object):
     @property
     def _spec(self):
         spec = {axis:getattr(self._face, axis) for axis in ('family','weight','width','variant','italic')}
+        spec['face'] = self._face.psname
         spec.update(self._features)
         spec.update(self._metrics)
         return spec

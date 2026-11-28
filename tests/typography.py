@@ -2,6 +2,7 @@
 import unittest
 from . import PlotDeviceTestCase, reference
 from plotdevice import *
+from plotdevice import DeviceError
 
 class TypographyTests(PlotDeviceTestCase):
     @reference('typography/typography-basics.png')
@@ -431,6 +432,29 @@ class TypographyTests(PlotDeviceTestCase):
         font('Helvetica', 20)
         f = font('bold', 16, italic=True)
         self.assertEqual((f.family, f.weight, f.italic), ('Helvetica', 'Bold', True))
+
+    def test_font_weight_fallback(self):
+        # a missing weight falls back to lighter ones below book, heavier ones above medium, and the nearest in between
+        self.assertEqual(font('Helvetica Neue', 'extralight').face, 'HelveticaNeue-Thin')
+        self.assertEqual(font('Avenir Next', 'light').face, 'AvenirNext-UltraLight')
+        self.assertEqual(font('Avenir Next', 'book').face, 'AvenirNext-Regular')
+        self.assertEqual(font('Avenir', 'semibold').face, 'Avenir-Heavy')
+
+        # demi and semi are the same weight
+        self.assertEqual(font('Avenir Next', 'semibold').face, 'AvenirNext-DemiBold')
+
+    def test_font_face_is_exact(self):
+        # a face whose family/weight/width/italic would pick a sibling is still used as is
+        self.assertEqual(font(face='MarkerFelt-Wide').face, 'MarkerFelt-Wide')
+        self.assertEqual(font(size=30).face, 'MarkerFelt-Wide')
+        self.assertEqual(text('x', 10, 10, plot=False).font().face, 'MarkerFelt-Wide')
+        stylesheet('sign', face='SignPainter-HouseScript')
+        self.assertEqual(Font(stylesheet()['sign']).face, 'SignPainter-HouseScript') # as text() layers a style
+
+        # changing an attribute picks from the family again
+        self.assertEqual(font(face='SignPainter-HouseScript', weight='semibold').face, 'SignPainter-HouseScriptSemibold')
+        with self.assertRaisesRegex(DeviceError, 'no matches for Postscript name "NotAFont-Bold"'):
+            font(face='NotAFont-Bold')
 
     def test_whole_family_names_skip_the_family_list(self):
         from plotdevice.lib import foundry
