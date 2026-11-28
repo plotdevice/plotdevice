@@ -1,4 +1,6 @@
+from bisect import bisect_left, bisect_right
 from collections import namedtuple
+from itertools import accumulate
 from math import degrees, atan2, sqrt, pow, radians, sin, cos
 from .cocoa import NSBezierPath
 from ..gfx.geometry import Point
@@ -175,7 +177,7 @@ from plotdevice import DeviceError
 from Quartz import NSMoveToBezierPathElement as MOVETO, NSLineToBezierPathElement as LINETO
 from Quartz import NSCurveToBezierPathElement as CURVETO, NSClosePathBezierPathElement as CLOSE
 
-def segment_lengths(path, relative=False, n=20):
+def segment_lengths(path, relative=False, n=10):
     """Returns a list with the lengths of each segment in the path.
 
     >>> path = Bezier(None)
@@ -230,7 +232,7 @@ def segment_lengths(path, relative=False, n=20):
     else:
         return lengths
 
-def length(path, segmented=False, n=20):
+def length(path, segmented=False, n=10):
 
     """Returns the length of the path.
 
@@ -286,7 +288,17 @@ def _curve_at(seg_t, x0, y0, p1, closeto):
     else:
         raise DeviceError("Unknown cmd for p1 %s" % p1)
 
-def _locate(path, t, lengths=None, segments=None):
+def _measure(path):
+    segments = list(path)
+    lengths = segment_lengths(segments, relative=True)
+    starts = [] # each segment's contour start
+    for el in segments[:len(lengths)]:
+        if el.cmd == MOVETO:
+            closeto = Point(el.x, el.y)
+        starts.append(closeto)
+    return segments, lengths, list(accumulate(lengths)), starts
+
+def _locate(path, t, measured=None):
 
     """Finds which segment of the path a path-wide t (0.0 to 1.0) falls
     within, and how far along just that one segment it is.
@@ -306,84 +318,34 @@ def _locate(path, t, lengths=None, segments=None):
     Zero length segment (e.g., MOVETO) are skipped over or rounded down to 
     the previous 'real' segment if at t=1.0.
 
-    To speed up repeated calls for the same path, you can pass in:
-        lengths = path.segmentlengths(relative=True)
-        segments = list(path)
-    
-    >>> path = Bezier(None)
-    >>> _locate(path, 0.0)
-    Traceback (most recent call last):
-        ...
-    DeviceError: The given path is empty
-    >>> path.moveto(0,0)
-    >>> _locate(path, 0.0)
-    Traceback (most recent call last):
-        ...
-    DeviceError: The given path is empty
-    >>> path.lineto(100, 100)
-    >>> _locate(path, 0.0)
-    (0, 0.0, Point(x=0.0, y=0.0))
-    >>> _locate(path, 1.0)
-    (0, 1.0, Point(x=0.0, y=0.0))
+    To speed up repeated calls for the same path, pass in measured=_measure(path).
     """
 
-    if segments is None:
-        segments = list(path)
-        
-    if lengths is None:
-        lengths = path.segmentlengths(relative=True)
-
+    segments, lengths, ends, starts = measured or _measure(path)
     if len(lengths) == 0:
         raise DeviceError("The path is empty")
 
-    for i, el in enumerate(segments):
-        if i == 0 or el.cmd == MOVETO:
-            closeto = Point(el.x, el.y)
+    # bisect_right so a t at a segment's far edge moves past any zero-length segments after it
+    last = len(lengths) - 1
+    i = min(bisect_right(ends, max(t, 0.0)), last)
 
-        if lengths[i] == 0:
-            # A zero-length segment marks either a MOVETO jump between contours
-            # or the meaningless MOVETO NSBezierPath appends after closePath()
-            if i < len(lengths)-1:
-                continue # mid-path, just move on to the next segment
-            else:
-                # at the end, with nothing left to skip to -- resolve to the
-                # end of the path instead: t=1.0 on the preceding, real
-                # segment. A single step back isn't always enough -- e.g. a
-                # CLOSE (or LINETO) that's already at its destination is
-                # *also* zero-length, and can cascade with the trailing
-                # MOVETO -- so walk backward until segments[i+1] (the
-                # segment's own endpoint) isn't itself a MOVETO (the only
-                # element type _curve_at() can't resolve; a zero-length
-                # CLOSE/LINETO/CURVETO is harmless, since its start and end
-                # coincide). Bounded at i>=0: segments[0] is always a MOVETO
-                # (every path starts with one), so checking segments[i+1]
-                # at i==-1 could only ever come back true, which would just
-                # drive the next step to i==-2 -- and segments[-1] in
-                # Python silently wraps around to the *end* of the list
-                # instead of erroring. Since that always-true check can't
-                # tell us anything we don't already know, treat needing it
-                # as having run out of real content instead of making it.
-                while i >= 0 and segments[i+1].cmd == MOVETO:
-                    i -= 1
-                if i < 0:
-                    raise DeviceError("The path has no non-empty contours")
-                t_segment = 1.0
-                break
-
-        # Strict `<` (not `<=`) so an exact tie -- t landing precisely at a
-        # segment's far edge -- falls through to the next segment rather
-        # than stopping here; that's what lets a tie that lands on a
-        # following zero-length marker actually reach the skip-forward
-        # handling above instead of resolving to this segment's t=1.0.
-        if t < lengths[i] or i == len(lengths)-1:
-            t_segment = t / lengths[i]
-            break
+    if lengths[i] == 0:
+        # past the end: resolve to t=1.0 on the last segment with any length, or if none has any, on the
+        # last one that doesn't end at a MOVETO (the only kind _curve_at() can't resolve)
+        if ends[-1]:
+            i = bisect_left(ends, ends[-1])
         else:
-            t -= lengths[i]
+            while i >= 0 and segments[i+1].cmd == MOVETO:
+                i -= 1
+            if i < 0:
+                raise DeviceError("The path has no non-empty contours")
+        t_segment = 1.0
+    else:
+        t_segment = (t - (ends[i-1] if i else 0.0)) / lengths[i]
 
-    return (i, t_segment, closeto)
+    return (i, t_segment, starts[i])
 
-def point(path, t, lengths=None, segments=None):
+def point(path, t, measured=None):
 
     """Returns coordinates for point at t on the path.
 
@@ -392,43 +354,13 @@ def point(path, t, lengths=None, segments=None):
     Determines in what segment t falls.
     Gets the point on that segment.
 
-    When you supply the list of segment lengths yourself,
-    as returned from length(path, segmented=True),
-    point() works about thirty times faster in a for-loop,
-    since it doesn't need to recalculate the length
-    during each iteration.
-
-    `segments` is passed straight through to _locate() -- see its
-    docstring -- and, when given, is also used here in place of `path` to
-    look up the segment's own endpoints.
-
-    >>> path = Bezier(None)
-    >>> point(path, 0.0)
-    Traceback (most recent call last):
-        ...
-    DeviceError: The given path is empty
-    >>> path.moveto(0, 0)
-    >>> point(path, 0.0)
-    Traceback (most recent call last):
-        ...
-    DeviceError: The given path is empty
-    >>> path.lineto(100, 0)
-    >>> point(path, 0.0)
-    Curve(LINETO, ((0.0, 0.0),))
-    >>> point(path, 0.1)
-    Curve(LINETO, ((10.0, 0.0),))
+    Pass measured=_measure(path) to speed up repeated calls for the same path.
     """
 
-    if len(path) == 0:
-        raise DeviceError("The given path is empty")
-
-    i, t, closeto = _locate(path, t, lengths=lengths, segments=segments)
-
-    src = path if segments is None else segments
-    x0, y0 = src[i].x, src[i].y
-    p1 = src[i+1]
-
-    return _curve_at(t, x0, y0, p1, closeto)
+    measured = measured or _measure(path)
+    i, t, closeto = _locate(path, t, measured)
+    segments = measured[0]
+    return _curve_at(t, segments[i].x, segments[i].y, segments[i+1], closeto)
 
 def points(path, amount=100, start=0, end=1):
     """Returns an iterator with a list of calculated points for the path.
@@ -439,24 +371,10 @@ def points(path, amount=100, start=0, end=1):
     of its total length, the same units as point()'s `t`) instead of
     always covering it from 0.0 to 1.0. Each is clamped to the valid
     0.0-1.0 range.
-
-    >>> path = Bezier(None)
-    >>> list(points(path))
-    Traceback (most recent call last):
-        ...
-    DeviceError: The given path is empty
-    >>> path.moveto(0, 0)
-    >>> list(points(path))
-    Traceback (most recent call last):
-        ...
-    DeviceError: The given path is empty
-    >>> path.lineto(100, 0)
-    >>> list(points(path, amount=4))
-    [Curve(LINETO, ((0.0, 0.0),)), Curve(LINETO, ((33.333, 0.0),)), Curve(LINETO, ((66.667, 0.0),)), Curve(LINETO, ((100.0, 0.0),))]
     """
 
     if len(path) == 0:
-        raise DeviceError("The given path is empty")
+        raise DeviceError("The path is empty")
 
     start = max(start, 0.0)
     end = min(end, 1.0)
@@ -470,19 +388,12 @@ def points(path, amount=100, start=0, end=1):
     except ZeroDivisionError:
         delta = 1.0
 
-    # point()/_locate() each re-walk `path` from its first element by
-    # default, and every element access crosses the PyObjC bridge
-    # (elementAtIndex:associatedPoints:) -- fine for a single lookup, but
-    # this generator calls point() `amount` times, which made the naive
-    # `[point(path, delta*i) for i in range(amount)]` cost O(amount x
-    # len(path)) bridge crossings. Materialize the path's segments once and
-    # hand them to point() so every one of those calls indexes a plain list
-    # instead, and the segment lengths so they aren't recomputed each time.
-    segments = list(path)
-    lengths = path.segmentlengths(relative=True)
+    # measure the path once so each point() call indexes plain lists and bisects
+    # for its segment instead of re-walking `path` across the PyObjC bridge
+    measured = _measure(path)
 
     for step in range(amount):
-        yield point(path, start + delta*step, lengths=lengths, segments=segments)
+        yield point(path, start + delta*step, measured=measured)
 
 def contours(path):
     """Returns a list of contours in the path.

@@ -426,6 +426,14 @@ class DrawingTests(PlotDeviceTestCase):
         self.assertAlmostEqual(last.x, 10)
         self.assertAlmostEqual(last.y, 10)
 
+        # a glyph's outline ends with an empty contour at its advance, which isn't where the path ends
+        font('Helvetica', 24)
+        glyph = textpath('o', 0, 30)
+        start = glyph.contours[-1][0]
+        for last in (glyph.point(1.0), list(glyph.points(5))[-1]):
+            self.assertAlmostEqual(last.x, start.x)
+            self.assertAlmostEqual(last.y, start.y)
+
     def test_points_terminal_closed_regression(self):
         # concrete case that used to fail: a closed single-contour path
         # whose curve segment lengths (computed via curvelength()'s
@@ -502,6 +510,13 @@ class DrawingTests(PlotDeviceTestCase):
         single = list(path.points(1, start=0.3, end=0.9))
         self.assertEqual(len(single), 1)
         self.assertAlmostEqual(single[0].x, 30)
+
+        # a path with no segments has nothing to sample
+        blank, lone = Bezier(), Bezier()
+        lone.moveto(0, 0)
+        for path in (blank, lone):
+            self.assertRaises(DeviceError, path.point, 0.0)
+            self.assertRaises(DeviceError, list, path.points())
 
     def test_area(self):
         size(50, 50)
