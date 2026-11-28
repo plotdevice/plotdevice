@@ -320,6 +320,7 @@ class ExportSession(object):
         self.closing = False   # done() was called
         self.closed = False    # the file was closed
         self.failed = False    # the writer gave up
+        self.first = 1         # FRAME of the first frame
         self.total = 0         # frames expected, set by begin()
         self.added = 0         # frames passed to add()
         self.rendered = 0      # frames handed to the writer
@@ -368,7 +369,7 @@ class ExportSession(object):
     def next(self):
         if self.cancelled or self.added==self.total:
             return None
-        return self.added + 1
+        return self.first + self.added
 
     def cancel(self, drop=None):
         """Stop adding frames and drop any awaiting render"""
@@ -421,6 +422,7 @@ class ImageExportSession(ExportSession):
     def __init__(self, fname, format='pdf', zoom=1.0, first=1, last=None, single=False, output=None, **rest):
         from ..gfx.profiles import Output, CMYK # circular import
         super(ImageExportSession, self).__init__()
+        self.first = first
         self.single_file = single or first==last
         if last is not None:
             self.begin(pages=last-first+1)
@@ -437,7 +439,7 @@ class ImageExportSession(ExportSession):
         if self.single_file:
             # output a single file (potentially a multipage PDF)
             if pad:
-                fname = re_padded.sub(pad%0, fname, count=1)
+                fname = re_padded.sub(pad%first, fname, count=1)
             if format == 'pdf':
                 self.writer = PaperbackWriter(fname, zoom, self.output.press)
             else:
@@ -450,6 +452,7 @@ class ImageExportSession(ExportSession):
                 basename, ext = os.path.splitext(fname)
                 name_tmpl = "".join([basename, '-%04d', ext])
             self.writer = Pages.alloc().initWithPattern_(name_tmpl)
+            self.writer.setPageCount_(first - 1) # files are numbered by frame
 
     def add(self, canvas, render=None):
         """Render the canvas and write it out, now or via render()"""
@@ -487,6 +490,7 @@ class MovieExportSession(ExportSession):
     def __init__(self, fname, format='mov', first=1, last=None, fps=30, bitrate=None, loop=0, codec=HEVC, zoom=1.0, output=None, **rest):
         from ..gfx.profiles import Output, Profile, P3, SRGB
         super(MovieExportSession, self).__init__()
+        self.first = first
         try:
             os.unlink(fname)
         except:

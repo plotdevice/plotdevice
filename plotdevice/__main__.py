@@ -157,7 +157,7 @@ def main():
 
     # movies aren't allowed to be infinitely long (sorry)
     if opts.last is None and ext in ('mov','gif'):
-      opts.first, opts.last = (1, 150)
+      opts.last = opts.first + 149
 
     # if it's a multiframe pdf, check for a telltale "{n}" to determine whether
     # it's a `single' doc or a sequence of numbered pdf files

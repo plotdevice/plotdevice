@@ -56,6 +56,22 @@ class ModuleTests(PlotDeviceTestCase):
                                stderr=STDOUT, cwd=sdist_path, text=True)
             self.assertIn("argv=['a', 'b c', '-v', '--x', '--']", out)
 
+    def test_cli_frame_range(self):
+        # --frames M-N draws FRAME M to N and numbers the files to match
+        with tempfile.TemporaryDirectory() as tmp:
+            script = os.path.join(tmp, 'frames.pv')
+            with open(script, 'w') as f:
+                f.write("size(10, 10)\ndef draw():\n    print('frame=%d' % FRAME)\n")
+            for spec, frames in (('3', [1, 2, 3]), ('3-5', [3, 4, 5])):
+                out = check_output([sys.executable, '-m', 'plotdevice', script, '--export', os.path.join(tmp, 'seq-%s.png' % spec), '--frames', spec],
+                                   stderr=STDOUT, cwd=sdist_path, text=True)
+                self.assertEqual([int(line.split('=')[1]) for line in out.split() if line.startswith('frame=')], frames)
+                self.assertEqual(sorted(n for n in os.listdir(tmp) if n.startswith('seq-%s-' % spec)), ['seq-%s-%04d.png' % (spec, n) for n in frames])
+
+            # a single frame keeps its number in a {n} placeholder
+            check_output([sys.executable, '-m', 'plotdevice', script, '--export', os.path.join(tmp, 'one-{3}.png'), '--frames', '7-7'], stderr=STDOUT, cwd=sdist_path)
+            self.assertTrue(os.path.exists(os.path.join(tmp, 'one-007.png')))
+
     @unittest.skipUnless(plotdevice.free_threaded, 'needs a free-threaded build')
     def test_cli_gil(self):
         # the free-threaded cli relaunches with -X gil=0
