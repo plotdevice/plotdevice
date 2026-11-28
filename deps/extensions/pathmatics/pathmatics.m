@@ -281,7 +281,7 @@ parse_paths(PyObject *pyObject1, PyObject *pyObject2, CGPathRef *path1, CGPathRe
 static float
 clamp_flatness(float flatness)
 {
-    return flatness < 0.1 ? 0.1 : flatness > 5.0 ? 5.0 : flatness;
+    return flatness < 0.01 ? 0.01 : flatness > 5.0 ? 5.0 : flatness;
 }
 
 static PyObject *
@@ -319,7 +319,7 @@ cPathmatics_operation(PyObject *self, PyObject *args, int op)
     PyObject *pyObject1, *pyObject2;
     CGPathRef path1, path2;
     CGMutablePathRef pathResult;
-    float flatness = 0.6;
+    float flatness = 0.1;
 
     if (!PyArg_ParseTuple(args, "OO|f", &pyObject1, &pyObject2, &flatness) || !parse_paths(pyObject1, pyObject2, &path1, &path2))
         return NULL;
@@ -376,7 +376,7 @@ cPathmatics_offset(PyObject *self, PyObject *args)
     CGPathRef path;
     double delta, miter = 10.0;
     int join;
-    float flatness = 0.6;
+    float flatness = 0.1;
 
     if (!PyArg_ParseTuple(args, "Odi|df", &pyObject, &delta, &join, &miter, &flatness) || !parse_paths(pyObject, NULL, &path, NULL))
         return NULL;
@@ -406,7 +406,7 @@ cPathmatics_simplify(PyObject *self, PyObject *args)
     PyObject *pyObject;
     CGPathRef path;
     double epsilon;
-    float flatness = 0.6;
+    float flatness = 0.1;
 
     if (!PyArg_ParseTuple(args, "Od|f", &pyObject, &epsilon, &flatness) || !parse_paths(pyObject, NULL, &path, NULL))
         return NULL;
@@ -425,7 +425,7 @@ cPathmatics_area(PyObject *self, PyObject *args)
 {
     PyObject *pyObject;
     CGPathRef path;
-    float flatness = 0.6;
+    float flatness = 0.1;
 
     if (!PyArg_ParseTuple(args, "O|f", &pyObject, &flatness) || !parse_paths(pyObject, NULL, &path, NULL))
         return NULL;

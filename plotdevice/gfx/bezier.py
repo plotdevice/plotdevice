@@ -529,16 +529,16 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
     def intersects(self, other):
         return pathmatics.intersects(self._pdpath, other._pdpath)
 
-    def union(self, other, flatness=0.6):
+    def union(self, other, flatness=0.1):
         return Bezier(pathmatics.union(self._pdpath, other._pdpath, flatness))
 
-    def intersect(self, other, flatness=0.6):
+    def intersect(self, other, flatness=0.1):
         return Bezier(pathmatics.intersect(self._pdpath, other._pdpath, flatness))
 
-    def difference(self, other, flatness=0.6):
+    def difference(self, other, flatness=0.1):
         return Bezier(pathmatics.difference(self._pdpath, other._pdpath, flatness))
 
-    def xor(self, other, flatness=0.6):
+    def xor(self, other, flatness=0.1):
         return Bezier(pathmatics.xor(self._pdpath, other._pdpath, flatness))
 
     def trace(self, nib=None, join=None, cap=None):
