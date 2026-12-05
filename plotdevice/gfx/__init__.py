@@ -96,6 +96,21 @@ class RenderState(threading.local):
             return _ctx.canvas.width, _ctx.canvas.height
         return frame.width, frame.height
 
+    @property
+    def is_rgba(self):
+        """Whether the port is an RGB bitmap with an alpha channel"""
+        premultiplied = (kCGImageAlphaPremultipliedFirst, kCGImageAlphaPremultipliedLast)
+        return CGBitmapContextGetAlphaInfo(self.port) in premultiplied
+
+    @property
+    def clip_box(self):
+        """The bounding box of the port's clip, in device pixels"""
+        CGContextSaveGState(self.port)
+        CGContextConcatCTM(self.port, CGAffineTransformInvert(CGContextGetCTM(self.port))) # a user-space box overshoots
+        box = CGContextGetClipBoundingBox(self.port)
+        CGContextRestoreGState(self.port)
+        return box
+
     def visible(self, grobs):
         """The grobs that may draw inside the rect being rendered"""
         within = self.culling

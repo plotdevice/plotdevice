@@ -859,7 +859,8 @@ class Text(EffectsMixin, TransformMixin, FrameMixin, StyleMixin, Grob):
         if patterns:
             fills = fills.copy()
             for paint, pattern in patterns:
-                fills.setObject_forKey_(pattern.cgColor, paint)
+                clear = CGColorCreate(CGColorSpaceCreateDeviceRGB(), (0, 0, 0, 0))
+                fills.setObject_forKey_(clear if gfx._state.is_rgba else pattern.cgColor, paint) # bitmaps mask them in
         return fills
 
     def _draw(self):
@@ -869,22 +870,44 @@ class Text(EffectsMixin, TransformMixin, FrameMixin, StyleMixin, Grob):
         try:
             self._screen_transform.concat()  # transform so text can be drawn at the origin
             with self.effects.applied(self): # apply any blend/alpha/shadow effects
-                if self._engine is None:
-                    # typeset with CoreText
-                    port = gfx._state.port
-                    CGContextSetTextMatrix(port, CGAffineTransformMake(1, 0, 0, -1, 0, 0))
-                    CGContextSetTextPosition(port, self._line.x, self._line.baseline)
-                    foundry.PDLayoutManager.drawLine_fills_inContext_(self._line.ctline, self._fills(), port)
-                else:
-                    # typeset with TextKit (and let PDLayoutManager fill each run)
-                    self._engine.setFills_(self._fills())
-                    for block in self._blocks:
-                        px_offset = self._to_px(block.offset)
-                        px_offset.x -= block._shift
-                        self._engine.drawGlyphsForGlyphRange_atPoint_(block._glyphs, px_offset)
-                    self._engine.setFills_(None)
+                port = gfx._state.port
+                self._typeset(port, self._fills()) # in bitmaps, pattern-filled runs are left for the loop below
+                patterns = {paint: fill for paint, fill in self._paints.items() if isinstance(fill, Pattern)}
+
+                # in rgba bitmaps, draw each pattern through a mask of its glyph runs (to prevent tearing)
+                if patterns and gfx._state.is_rgba:
+                    x, y, w, h = self._render_box()
+                    drawn = CGRectApplyAffineTransform(((x, y), (w, h)), gfx._state.base_ctm)
+                    box = CGRectIntegral(CGRectIntersection(drawn, gfx._state.clip_box))
+                    if CGRectIsEmpty(box):
+                        return
+                    clear, black = [CGColorCreate(CGColorSpaceCreateDeviceRGB(), (0, 0, 0, a)) for a in (0, 1)]
+                    for paint, pattern in patterns.items():
+                        # typeset the pattern's runs in black, then tile the pattern through them
+                        coverage = NSMapTable.strongToStrongObjectsMapTable()
+                        for other in self._paints:
+                            coverage.setObject_forKey_(black if other == paint else clear, other)
+                        with gfx._state.rasterizing(box, 1.0, CGContextGetCTM(port)) as bitmap:
+                            self._typeset(bitmap, coverage)
+                        pattern._tile(port, box, CGBitmapContextCreateImage(bitmap))
         finally:
             CGContextRestoreGState(saved)
+
+    def _typeset(self, port, fills):
+        # draw the glyphs, filling each run with the CGColor `fills` maps its paint to
+        if self._engine is None:
+            # typeset with CoreText
+            CGContextSetTextMatrix(port, CGAffineTransformMake(1, 0, 0, -1, 0, 0))
+            CGContextSetTextPosition(port, self._line.x, self._line.baseline)
+            foundry.PDLayoutManager.drawLine_fills_inContext_(self._line.ctline, fills, port)
+        else:
+            # typeset with TextKit (and let PDLayoutManager fill each run)
+            self._engine.setFills_(fills)
+            for block in self._blocks:
+                px_offset = self._to_px(block.offset)
+                px_offset.x -= block._shift
+                self._engine.drawGlyphsForGlyphRange_atPoint_(block._glyphs, px_offset)
+            self._engine.setFills_(None)
 
     @property
     def path(self):

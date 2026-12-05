@@ -413,12 +413,14 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
                 path = self._pdpath
                 filled = isinstance(self._fillcolor, (Color, Pattern))
                 lone_segment = filled and len(path) == 2 and path.elements()[1][0] == LINETO
-                if filled and not lone_segment:
+                pattern_fill = filled and not lone_segment and isinstance(self._fillcolor, Pattern)
+                if filled and not lone_segment and not pattern_fill:
                     ink = kCGPathFill
                     CGContextSetFillColorWithColor(target, self._fillcolor.cgColor)
                 gradient_stroke = isinstance(self._strokecolor, Gradient)
+                pattern_stroke = isinstance(self._strokecolor, Pattern) and gfx._state.is_rgba # pdfs keep it a stroke
                 if (self._strokecolor):
-                    if not gradient_stroke:
+                    if not gradient_stroke and not pattern_stroke:
                         ink = kCGPathStroke if ink is None else kCGPathFillStroke
                         CGContextSetStrokeColorWithColor(target, self._strokecolor.cgColor)
                     CGContextSetLineWidth(target, self.nib)
@@ -427,9 +429,13 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
                     if self.dash:
                         CGContextSetLineDash(target, 0, self.dash, len(self.dash))
 
-                # use cocoa for gradients
+                # use cocoa for gradients, and Pattern._fill's handler for tiles
                 if isinstance(self._fillcolor, Gradient):
                     self._fillcolor.fill(self)
+                elif pattern_fill:
+                    CGContextBeginPath(target)
+                    CGContextAddPath(target, self.cgPath)
+                    self._fillcolor._fill(target)
 
                 # use cg for stroke & fill
                 if ink is not None:
@@ -437,15 +443,18 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
                     CGContextAddPath(target, self.cgPath)
                     CGContextDrawPath(target, ink)
 
-                # fill the stroke's outline with its gradient
-                if gradient_stroke:
+                # fill the stroke's outline with its gradient or pattern
+                if gradient_stroke or pattern_stroke:
                     CGContextSaveGState(target)
                     CGContextBeginPath(target)
                     CGContextAddPath(target, self.cgPath)
                     CGContextReplacePathWithStrokedPath(target)
-                    outline = CGContextGetPathBoundingBox(target)
-                    CGContextClip(target)
-                    self._strokecolor.fill((tuple(outline.origin), tuple(outline.size)))
+                    if pattern_stroke:
+                        self._strokecolor._fill(target)
+                    else:
+                        outline = CGContextGetPathBoundingBox(target)
+                        CGContextClip(target)
+                        self._strokecolor.fill((tuple(outline.origin), tuple(outline.size)))
                     CGContextRestoreGState(target)
         finally:
             CGContextRestoreGState(port)

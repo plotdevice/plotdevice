@@ -487,6 +487,32 @@ class ColorTests(PlotDeviceTestCase):
                 export(join(self.tmp, name), colors=colors)
             self.assertEqual(_image(join(self.tmp, 'tiled.tiff')), _image(join(self.tmp, 'direct.tiff')), colors)
 
+    def test_pattern_fills_tile_without_seams(self):
+        # shapes, strokes, clips, and text filled with a pattern tile as the whole canvas does, with no torn pixels
+        tile = 'tests/_in/macpaint-tile.png'
+        def exported(scene, paint):
+            clear(all)
+            size(150, 90)
+            background('white')
+            scene(paint)
+            export(join(self.tmp, 'seams.png'), zoom=2)
+            return _image(join(self.tmp, 'seams.png'))[1:]
+        def clipped(paint):
+            with clip(poly(45, 45, 25, sides=5, plot=False)):
+                rect(0, 0, 150, 90, fill=paint)
+        scenes = {'fill': lambda paint: poly(45, 45, 25, sides=5, fill=paint),
+                  'stroke': lambda paint: oval(25, 12, 100, 66, fill=None, stroke=paint, strokewidth=12),
+                  'clip': clipped,
+                  'text': lambda paint: text('Ho', 8, 78, size=86, font='Helvetica', weight='bold', fill=paint),
+                  'near the edge': lambda paint: poly(14, 45, 20, sides=7, fill=paint)}
+        whole, row, px = exported(lambda paint: rect(0, 0, 150, 90, fill=paint), tile)
+        pixels = [i for y in range(180) for i in range(y * row, y * row + 300 * px, px)]
+        for name, scene in scenes.items():
+            drawn, shape = exported(scene, tile)[0], exported(scene, 'black')[0]
+            covered = [i for i in pixels if shape[i:i + 3] == bytes(3)] # where the shape fully covers the pixel
+            torn = sum(drawn[i:i + px] != whole[i:i + px] for i in covered)
+            self.assertEqual(torn, 0, name)
+
     def test_plotted_canvases_draw_in_the_exports_colors(self):
         # a canvas plotted before the export resolves its colors as the export does
         def scene():

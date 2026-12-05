@@ -12,12 +12,14 @@ from Quartz import CALayer, CGAffineTransformConcat, CGAffineTransformInvert, CG
                    CGContextBeginPath, CGContextBeginTransparencyLayer, CGContextBeginTransparencyLayerWithRect, \
                    CGContextClearRect, CGContextClip, CGContextClipToMask, CGContextClipToRect, CGContextConcatCTM, \
                    CGContextDrawImage, CGContextDrawLayerInRect, CGContextDrawPath, CGContextEndPage, \
-                   CGContextEndTransparencyLayer, CGContextEOClip, CGContextFlush, CGContextGetClipBoundingBox, \
+                   CGContextEndTransparencyLayer, CGContextEOClip, CGContextFillRect, CGContextFlush, \
+                   CGContextGetClipBoundingBox, \
                    CGContextGetCTM, CGContextGetPathBoundingBox, CGContextReplacePathWithStrokedPath, \
                    CGContextRestoreGState, CGContextSaveGState, CGContextScaleCTM, CGContextSetAlpha, \
                    CGContextSetBlendMode, CGContextSetFillColorWithColor, CGContextSetInterpolationQuality, \
                    CGContextSetLineCap, CGContextSetLineDash, CGContextSetLineJoin, CGContextSetLineWidth, \
-                   CGContextSetRenderingIntent, CGContextSetShadowWithColor, CGContextSetStrokeColorWithColor, \
+                   CGContextSetPatternPhase, CGContextSetRenderingIntent, CGContextSetShadowWithColor, \
+                   CGContextSetStrokeColorWithColor, \
                    CGContextTranslateCTM, CGDataConsumerCreateWithCFData, CGImageCreateCopyWithColorSpace, \
                    CGImageDestinationAddImage, CGImageDestinationCreateWithData, CGImageDestinationFinalize, \
                    CGImageDestinationSetProperties, CGImageGetBitsPerComponent, CGImageGetBitsPerPixel, \
