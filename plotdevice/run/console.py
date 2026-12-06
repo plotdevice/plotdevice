@@ -100,7 +100,7 @@ class ScriptAppDelegate(NSObject):
 
                 # kick off an export session
                 format = opts['export'].rsplit('.',1)[1]
-                kind = 'movie' if format in ('mov','gif') else 'image'
+                kind = 'movie' if format in ('mov','mp4','gif') else 'image'
                 self.script.exportInit(kind, opts['export'], opts)
             else:
                 self.script.runHeadless()

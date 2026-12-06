@@ -88,7 +88,9 @@
         frameCount = 0;
         frames = [[NSOperationQueue alloc] init];
         frames.maxConcurrentOperationCount = 1;
-        videoWriter = [[AVAssetWriter alloc] initWithURL: [NSURL fileURLWithPath:fileName] fileType:AVFileTypeQuickTimeMovie error:&error];
+        BOOL mp4 = [[[fileName pathExtension] lowercaseString] isEqualToString:@"mp4"];
+        AVFileType container = mp4 ? AVFileTypeMPEG4 : AVFileTypeQuickTimeMovie;
+        videoWriter = [[AVAssetWriter alloc] initWithURL: [NSURL fileURLWithPath:fileName] fileType:container error:&error];
         NSParameterAssert(videoWriter);
 
         // tag the movie's color space

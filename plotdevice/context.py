@@ -6,7 +6,7 @@ from os.path import exists, expanduser
 
 from .lib.cocoa import *
 from .lib import pathmatics
-from .lib.io import MovieExportSession, HEVC
+from .lib.io import MovieExportSession, HEVC, PRORES
 from .util import _copy_attr, _copy_attrs, _flatten, numlike
 from .gfx.geometry import Dimension, IDENTITY, parse_coords
 from .gfx.typography import Layout
@@ -1586,20 +1586,23 @@ class Context(object):
             colors: P3    (or SRGB for standard gamut / SWOP, GRACOL, etc. for CMYK profiles / path to an .icc file)
 
         Note that the `loop` argument only applies to animated gifs, and `bitrate` and `codec` to `mov`
-        files (a ProRes movie keeps the canvas's transparency and has a fixed quality rather than a bitrate).
-        Each format takes the `colors` it can hold: PNG and HEIC an RGB space or profile, MOV P3 or SRGB,
+        and `mp4` files (a ProRes movie keeps the canvas's transparency and has a fixed quality rather than a bitrate).
+        Each format takes the `colors` it can hold: PNG and HEIC an RGB space or profile, MOV and MP4 P3 or SRGB,
         GIF only SRGB (its default, as is EPS's), and EPS SRGB or CMYK.
         """
 
         # determine the format by normalizing the file extension
         format = fname.lower().rsplit('.',1)[-1]
-        if format not in ('pdf','eps','png','jpg','heic','gif','tiff', 'mov'):
+        if format not in ('pdf','eps','png','jpg','heic','gif','tiff', 'mov', 'mp4'):
             badform = 'Unknown export format "%s"'%format
             raise DeviceError(badform)
 
         if codec not in MovieExportSession.CODECS:
             badcodec = 'Unknown video codec "%s" (should be one of %s)' % (codec, ', '.join(MovieExportSession.CODECS))
             raise DeviceError(badcodec)
+        if format == 'mp4' and codec == PRORES:
+            noprores = 'ProRes movies require a .mov file extension'
+            raise DeviceError(noprores)
 
         # pick output color space via fallback cascade:
         # `export(colors)` > `--colors` switch > `outputmode()` > default RGB for selected format
@@ -1619,7 +1622,7 @@ class Context(object):
 
         # build up opts based on type of output file (anim vs static)
         opts = {"output":output, "zoom":zoom}
-        if format=='mov' or (format=='gif' and fps or loop is not None):
+        if format in ('mov', 'mp4') or (format=='gif' and fps or loop is not None):
             opts.update(fps=fps or 30, # set a default for .mov exports
                         loop={True:-1, False:0, None:0}.get(loop, loop), # convert bool args to int
                         bitrate=bitrate, codec=codec)

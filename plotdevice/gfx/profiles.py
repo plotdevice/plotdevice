@@ -256,7 +256,7 @@ class Output(namedtuple('Output', ['profile', 'format'])):
     __slots__ = ()
 
     # the colors= each format takes, and its default
-    FORMATS = dict(png=('rgb',), heic=('rgb',), mov=(P3, SRGB, *Profile.SYSTEM_VIDEO), gif=(SRGB,), eps=(SRGB, CMYK),
+    FORMATS = dict(png=('rgb',), heic=('rgb',), mov=(P3, SRGB, *Profile.SYSTEM_VIDEO), mp4=(P3, SRGB, *Profile.SYSTEM_VIDEO), gif=(SRGB,), eps=(SRGB, CMYK),
                    pdf=('rgb', CMYK), tiff=('rgb', CMYK), jpg=('rgb', CMYK))
     DEFAULTS = dict(gif=SRGB, eps=SRGB)
 

@@ -511,7 +511,7 @@ class MovieExportSession(ExportSession):
 
     def discard_if_failed(self):
         """Remove the partial file if the encoder gave up, returning whether it did"""
-        failed = self.format == 'mov' and self.writer is not None and self.writer.failed()
+        failed = self.format in ('mov', 'mp4') and self.writer is not None and self.writer.failed()
         if failed and os.path.exists(self.fname):
             os.unlink(self.fname)
         return failed
@@ -522,14 +522,14 @@ class MovieExportSession(ExportSession):
 
     def add(self, canvas, render=None):
         """Render the canvas and add it to the file"""
-        if self.format not in ('mov', 'gif'):
+        if self.format not in ('mov', 'mp4', 'gif'):
             print('unrecognized output format: %s' % self.format)
             return self.shutdown()
 
         frame = canvas.commit(self.output)
         if not self.writer:
             size = self.size = frame._raster_size(self.zoom)
-            if self.format == 'mov':
+            if self.format in ('mov', 'mp4'):
                 # HEVC and H.264 crop to ensure even sizes, ProRes fails on odd heights
                 size = self.size = tuple(dim - dim % 2 for dim in size)
                 self.writer = Video.alloc()

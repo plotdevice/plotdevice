@@ -684,15 +684,16 @@ class ColorTests(PlotDeviceTestCase):
         self.assertEqual(tuple(data[5 * row + 5 * bpp:][:3]), want)
 
     def test_srgb_movies_are_tagged_rec709(self):
-        # the colr atom's primaries, transfer, and matrix codes, whichever codec
-        for codec in (HEVC, PRORES):
+        # the colr atom's primaries, transfer, and matrix codes, whichever codec and container
+        for codec, ext in ((HEVC, 'mov'), (PRORES, 'mov'), (HEVC, 'mp4')):
             for colors, primaries, transfer, matrix in ((P3, 12, None, 1), (SRGB, 1, None, 1), (REC709, 1, 1, 1), (REC2020, 9, 1, 9)):
-                path = join(self.tmp, '%s-%s.mov' % (codec, colors))
+                path = join(self.tmp, '%s-%s.%s' % (codec, colors, ext))
                 with export(path, codec=codec, colors=colors) as movie:
                     for i in range(2):
                         with movie.frame:
                             self._two_swatches()
                 mov = open(path, 'rb').read()
+                self.assertEqual(mov[8:12] == b'qt  ', ext == 'mov', (codec, ext)) # the ftyp brand
                 at = re.search(rb'colrncl[cx]', mov).end()
                 tags = [int.from_bytes(mov[at + i:at + i + 2], 'big') for i in (0, 2, 4)]
                 self.assertEqual(tags[0], primaries, (codec, colors))
@@ -704,7 +705,7 @@ class ColorTests(PlotDeviceTestCase):
         from plotdevice.gfx.profiles import Output
         parsed = lambda val, format: Output.parse(val, format).profile.key
         profile = '/System/Library/ColorSync/Profiles/AdobeRGB1998.icc'
-        accepts = dict(png='P3 SRGB icc rec', heic='P3 SRGB icc rec', mov='P3 SRGB rec', gif='SRGB', eps='SRGB CMYK',
+        accepts = dict(png='P3 SRGB icc rec', heic='P3 SRGB icc rec', mov='P3 SRGB rec', mp4='P3 SRGB rec', gif='SRGB', eps='SRGB CMYK',
                        pdf='P3 SRGB icc rec CMYK', tiff='P3 SRGB icc rec CMYK', jpg='P3 SRGB icc rec CMYK')
         for format, ok in accepts.items():
             for name, val in (('P3', P3), ('SRGB', SRGB), ('icc', profile), ('rec', 'ITU-709'), ('rec', 'ITU-2020'), ('CMYK', CMYK)):
@@ -724,6 +725,7 @@ class ColorTests(PlotDeviceTestCase):
             self.assertRaises(DeviceError, export, path, **kwargs)
         self.assertRaises(TypeError, export, path, colours=CMYK) # a misspelled keyword
         self.assertRaises(DeviceError, export, join(self.tmp, 'bad.png'), colors=CMYK)
+        self.assertRaises(DeviceError, export, join(self.tmp, 'bad.mp4'), codec=PRORES)
         self.assertFalse(os.path.exists(path))
 
     def test_exports_follow_outputmode_unless_they_choose(self):

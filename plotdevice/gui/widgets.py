@@ -517,7 +517,10 @@ class ExportSheet(NSObject):
         exportPanel.setPrompt_("Export")
         exportPanel.setCanSelectHiddenExtension_(True)
         exportPanel.setShowsTagField_(False)
-        exportPanel.setAllowedFileTypes_([format])
+        allowed = [format]
+        if kind == 'movie' and self.movie['codec'] in (HEVC, H264):
+            allowed.append('mp4') # the container follows the name
+        exportPanel.setAllowedFileTypes_(allowed)
         exportPanel.setAccessoryView_(accessory)
         self.exportPanel = exportPanel
 
@@ -710,7 +713,10 @@ class ExportSheet(NSObject):
     @IBAction
     def movieFormatChanged_(self, sender):
         format = self.formats['movie'][sender.indexOfSelectedItem()]
-        self.exportPanel.setAllowedFileTypes_([format])
+        allowed = [format]
+        if self.codecs[sender.indexOfSelectedItem()] in (HEVC, H264):
+            allowed.append('mp4')
+        self.exportPanel.setAllowedFileTypes_(allowed)
         is_gif = format=='gif'
         self.movieLoop.setState_(NSOnState if is_gif else NSOffState)
         self.movieLoop.setEnabled_(is_gif)

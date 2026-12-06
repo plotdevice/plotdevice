@@ -46,7 +46,7 @@ def main():
 
   parser = argparse.ArgumentParser(
     add_help=False,
-    description="Run PlotDevice scripts in a window or export graphics to a document (pdf/eps), image (png/jpg/heic/gif/tiff), or movie (mov/gif).",
+    description="Run PlotDevice scripts in a window or export graphics to a document (pdf/eps), image (png/jpg/heic/gif/tiff), or movie (mov/mp4/gif).",
     epilog=sys.modules[__name__].__doc__,
     formatter_class=argparse.RawDescriptionHelpFormatter,
     prog=os.environ.pop('_p_l_o_t_d_e_v_i_c_e_', 'python3 -m plotdevice')
@@ -69,7 +69,7 @@ def main():
   o.add_argument('--version', action='version', version='PlotDevice %s' % plotdevice.__version__)
 
   x = parser.add_argument_group("Export Options")
-  x.add_argument('--export', '-o', metavar='FILE', help='a destination filename ending in pdf, eps, png, tiff, jpg, heic, gif, or mov')
+  x.add_argument('--export', '-o', metavar='FILE', help='a destination filename ending in pdf, eps, png, tiff, jpg, heic, gif, mov, or mp4')
   x.add_argument('--zoom', metavar='PERCENT', default=100, type=int, help='scale of the output image or movie (100 = regular size); an image\'s can also be given by a filename ending in @2x/@3x/etc')
   x.add_argument('--colors', metavar='NAME', help='the color profile used for exports: p3 (the default), srgb, rec709, rec2020, cmyk, gracol, gracol_uncoated, swop, fogra39, fogra47, or the path to an .icc profile')
   x.add_argument('--cmyk', action='store_const', const=True, default=False, help='deprecated (equivalent to: --colors cmyk)')
@@ -145,8 +145,10 @@ def main():
       ext = opts.export.lower()
       outname = splitext(basename(opts.script))[0]
       opts.export = '.'.join([outname, ext])
-    if ext not in ('pdf', 'eps', 'png', 'jpg', 'heic', 'tiff', 'gif', 'mov'):
-      parser.exit(1, 'bad argument [--export]\nthe output filename must end with a supported format:\n  pdf, eps, png, tiff, jpg, heic, gif, or mov\n')
+    if ext not in ('pdf', 'eps', 'png', 'jpg', 'heic', 'tiff', 'gif', 'mov', 'mp4'):
+      parser.exit(1, 'bad argument [--export]\nthe output filename must end with a supported format:\n  pdf, eps, png, tiff, jpg, heic, gif, mov, or mp4\n')
+    if ext == 'mp4' and opts.codec == 'prores':
+      parser.exit(1, 'bad argument [--codec]\nprores movies require a .mov file extension\n')
 
     # make sure the output path is sane
     if '/' in opts.export:
@@ -156,7 +158,7 @@ def main():
     opts.export = abspath(opts.export)
 
     # movies aren't allowed to be infinitely long (sorry)
-    if opts.last is None and ext in ('mov','gif'):
+    if opts.last is None and ext in ('mov','mp4','gif'):
       opts.last = opts.first + 149
 
     # if it's a multiframe pdf, check for a telltale "{n}" to determine whether
@@ -165,7 +167,7 @@ def main():
 
     # a still image's zoom can also come from its filename
     m = re.search(r'@(\d+)[xX]$', outname)
-    still = ext not in ('mov', 'gif')
+    still = ext not in ('mov', 'mp4', 'gif')
     if m and still:
       opts.zoom = float(m.group(1))
     else:
