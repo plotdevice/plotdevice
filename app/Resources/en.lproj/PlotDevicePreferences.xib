@@ -31,7 +31,7 @@
         </customObject>
         <customObject id="-1" userLabel="First Responder" customClass="FirstResponder"/>
         <customObject id="-3" userLabel="Application" customClass="NSObject"/>
-        <window title="PlotDevice Preferences" allowsToolTipsWhenApplicationIsInactive="NO" autorecalculatesKeyViewLoop="NO" releasedWhenClosed="NO" animationBehavior="default" id="5" userLabel="PrefsPanel">
+        <window title="PlotDevice Settings" allowsToolTipsWhenApplicationIsInactive="NO" autorecalculatesKeyViewLoop="NO" releasedWhenClosed="NO" animationBehavior="default" id="5" userLabel="PrefsPanel">
             <windowStyleMask key="styleMask" titled="YES" closable="YES"/>
             <windowPositionMask key="initialPositionMask" leftStrut="YES" rightStrut="YES" topStrut="YES" bottomStrut="YES"/>
             <rect key="contentRect" x="42" y="380" width="367" height="383"/>
@@ -178,7 +178,7 @@
                         </view>
                         <font key="titleFont" metaFont="smallSystemBold"/>
                     </box>
-                    <box autoresizesSubviews="NO" fixedFrame="YES" borderType="line" title="Python Interpreter" translatesAutoresizingMaskIntoConstraints="NO" id="xBI-Nf-HC9">
+                    <box autoresizesSubviews="NO" fixedFrame="YES" borderType="line" title="Python interpreter" translatesAutoresizingMaskIntoConstraints="NO" id="xBI-Nf-HC9">
                         <rect key="frame" x="17" y="124" width="333" height="112"/>
                         <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMinY="YES"/>
                         <view key="contentView" id="I8w-eH-xTb">
