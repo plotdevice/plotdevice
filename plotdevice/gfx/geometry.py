@@ -582,18 +582,23 @@ globals().update({u:Unit(u) for u in Unit._dpx})
 
 ### NSAffineTransform wrapper used for positioning Grobs in a Context ###
 
+# cache the lookups for making non-autoreleased transforms
+NSAffineTransform.alloc().init() # invoke once so pyobjc 11 will be able to look up alloc+init successfully
+_alloc, _init = NSAffineTransform.alloc, NSAffineTransform.pyobjc_instanceMethods.init
+new_transform = lambda: _init(_alloc())
+
 class Transform(object):
 
     def __init__(self, transform=None):
         if transform is None:
-            transform = NSAffineTransform.transform()
+            transform = new_transform()
         elif isinstance(transform, Transform):
             transform = nscopy(transform._nsAffineTransform)
         elif isinstance(transform, NSAffineTransform):
             transform = nscopy(transform)
         elif isinstance(transform, (list, tuple, NSAffineTransformStruct)):
             struct = tuple(transform)
-            transform = NSAffineTransform.transform()
+            transform = new_transform()
             transform.setTransformStruct_(struct)
         else:
             wrongtype = "Don't know how to handle transform %s." % transform
