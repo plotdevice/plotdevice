@@ -570,7 +570,9 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
         if cap not in _CAPSTYLE:
             badstyle = 'Line cap style should be BUTT, ROUND or SQUARE.'
             raise DeviceError(badstyle)
-        return Bezier(pathmatics.stroke_to_fill(self._pdpath, nib, _CAPSTYLE[cap], _JOINSTYLE[join]))
+        traced = Bezier(pathmatics.stroke_to_fill(self._pdpath, nib, _CAPSTYLE[cap], _JOINSTYLE[join]))
+        traced._fulcrum = self._fulcrum
+        return traced
 
     def inset(self, delta, join=None, miter=10.0):
         """Returns a new Bezier with this path's boundary shrunk (delta > 0)
@@ -585,13 +587,17 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
         if join not in _JOINSTYLE:
             badstyle = 'Line join style should be MITER, ROUND or BEVEL.'
             raise DeviceError(badstyle)
-        return Bezier(pathmatics.offset(self._pdpath, -delta, _JOINSTYLE[join], miter))
+        inset = Bezier(pathmatics.offset(self._pdpath, -delta, _JOINSTYLE[join], miter))
+        inset._fulcrum = self._fulcrum
+        return inset
 
     def simplify(self, epsilon=1.0):
         """Returns a new Bezier with redundant points removed -- every
         remaining point stays within epsilon canvas units of the original
         boundary."""
-        return Bezier(pathmatics.simplify(self._pdpath, epsilon))
+        simple = Bezier(pathmatics.simplify(self._pdpath, epsilon))
+        simple._fulcrum = self._fulcrum
+        return simple
 
     @property
     def area(self):

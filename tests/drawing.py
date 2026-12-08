@@ -257,6 +257,7 @@ class DrawingTests(PlotDeviceTestCase):
         size(125, 125)
         path = arc(62.5, 62.5, 40, plot=False)
         outline = path.trace(nib=16, cap=BUTT, join=MITER)
+        self.assertEqual((outline.x, outline.y), (path.x, path.y)) # placed by the arc's center
         with stroke(None), fill(0.2):
             bezier(outline)
 
@@ -328,8 +329,10 @@ class DrawingTests(PlotDeviceTestCase):
         size(175, 109)
         for x, j in ((30, MITER), (87, ROUND), (144, BEVEL)):
             star_path = star(x, 58, points=5, outer=25, inner=11, plot=False)
+            grown = star_path.inset(-6, join=j)
+            self.assertEqual((grown.x, grown.y), (star_path.x, star_path.y)) # placed by the star's center
             with stroke(None), fill(0.2):
-                bezier(star_path.inset(-6, join=j))
+                bezier(grown)
 
     def test_paths_inset_collapse(self):
         # shrinking by more than the shape can support should collapse
@@ -366,6 +369,8 @@ class DrawingTests(PlotDeviceTestCase):
         dense.closepath()
         simplified = dense.simplify(5.0)
         self.assertLess(len(simplified), len(dense))
+        pointy = star(62.5, 62.5, points=5, outer=25, inner=11, plot=False).simplify(1.0)
+        self.assertEqual((pointy.x, pointy.y), (62.5, 62.5)) # placed by the star's center
         with stroke(0), nofill(), pen(1):
             bezier(dense)
         with stroke(None), fill(0.3):
