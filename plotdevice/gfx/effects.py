@@ -382,6 +382,9 @@ class Stencil(Frob):
         from .text import Text
         from .bezier import Bezier
         from .image import Image, Snapshot
+        if channel not in (None, 'alpha', 'black', 'white', 'red', 'green', 'blue', 'outline'):
+            badchannel = "clip() and mask() take a channel of 'alpha', 'black', 'white', 'red', 'green', 'blue', or 'outline' (not %r)" % channel
+            raise DeviceError(badchannel)
         if hasattr(stencil, 'commit'):
             stencil = Snapshot(stencil) # wrap raw canvas references in a Snapshot
         if isinstance(stencil, Snapshot) and not channel:

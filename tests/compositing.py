@@ -367,6 +367,10 @@ class CompositingTests(PlotDeviceTestCase):
             with self.assertRaisesRegex(DeviceError, "take a Bezier, Image, Text, or Canvas stencil"):
                 with clip(stencil):
                     pass
+        for channel in ('foo', 'Alpha'):
+            with self.assertRaisesRegex(DeviceError, "take a channel of"):
+                with mask(oval(0, 0, 10, 10, plot=False), channel=channel):
+                    pass
 
 def suite():
   suite = unittest.TestSuite()
