@@ -668,7 +668,7 @@ class DrawingTests(PlotDeviceTestCase):
                 self.assertEqual(drawn(Pattern(img), box, dpr), drawn(img, None, dpr), (path, dpr))
 
     def test_patterns_take_images_placement(self):
-        # Pattern(src, x, y, width=...) tiles as an image(src, x, y, width=...) fill does
+        # Pattern(src, width=..., x=..., y=...) tiles as an image(src, x, y, width=...) fill does
         from plotdevice import _ctx
         from Quartz import CGDataProviderCopyData, CGImageGetDataProvider
         def drawn(paint):
@@ -679,12 +679,78 @@ class DrawingTests(PlotDeviceTestCase):
             frame = _ctx.canvas.commit()
             return memoryview(CGDataProviderCopyData(CGImageGetDataProvider(frame._render_to_cgimage(1.0, 2.0)))).tobytes()
         path = 'tests/_in/plaid.png'
-        self.assertEqual(drawn(Pattern(path, 13, 7, width=40)), drawn(image(path, 13, 7, width=40, plot=False)))
+        self.assertEqual(drawn(Pattern(path, width=40, x=13, y=7)), drawn(image(path, 13, 7, width=40, plot=False)))
         img = image(path, 50, 50, width=30, plot=False)
-        self.assertEqual(drawn(Pattern(img, 13, 7)), drawn(image(img, 13, 7, plot=False))) # overriding its own place
+        self.assertEqual(drawn(Pattern(img, x=13, y=7)), drawn(image(img, 13, 7, plot=False))) # overriding its own place
         self.assertEqual(drawn(Pattern(Pattern(path), x=5)), drawn(image(path, x=5, plot=False)))
         with self.assertRaises(TypeError):
             Pattern(path, angle=45)
+
+    def test_pattern_copies_resize_the_tile(self):
+        # a width or height given to a copy of a pattern() tile is the tile's new size, whatever the canvas's
+        from plotdevice import _ctx
+        def drawn(paint):
+            clear(all)
+            size(100, 100)
+            rect(0, 0, 100, 100, fill=paint)
+            return bytes(_ctx.canvas.commit()._getImageData('png'))
+        for canvas_size in [(512, 512), (200, 300), (100, 80, mm)]:
+            clear(all)
+            size(*canvas_size)
+            with pattern(40, 20) as tile:
+                rect(0, 0, 20, 10, fill='teal')
+                line(0, 0, 40, 20, stroke='black')
+            quarter, half = drawn(pattern(tile).scale(.25)), drawn(pattern(tile).scale(.5))
+            self.assertNotEqual(quarter, drawn(tile))
+            self.assertEqual(drawn(pattern(tile, width=10)), quarter)
+            self.assertEqual(drawn(pattern(tile, height=10)), half)
+            self.assertEqual(drawn(pattern(tile, width=10, height=10)), quarter) # fit within both
+            self.assertEqual(drawn(pattern(pattern(tile, width=10), width=20)), half) # not relative to the copy's size
+            self.assertEqual(drawn(pattern(pattern(tile, width=10), x=5)), drawn(pattern(tile, x=5).scale(.25)))
+
+        # a tile sized by what's drawn in it matches one given that size & place, in any units
+        for unit in [px, mm]:
+            clear(all)
+            size(200, 200, unit)
+            with pattern() as fitted:
+                rect(30, 50, 24, 12, fill='teal')
+                rect(30, 50, 6, 6, fill='orange')
+            with pattern(24, 12, x=30, y=50) as sized:
+                rect(0, 0, 24, 12, fill='teal')
+                rect(0, 0, 6, 6, fill='orange')
+            self.assertEqual(drawn(fitted), drawn(sized))
+            self.assertNotEqual(drawn(pattern(fitted).scale(.5)), drawn(fitted))
+            self.assertEqual(drawn(pattern(fitted, width=12)), drawn(pattern(fitted).scale(.5)))
+
+    def test_pattern_sources(self):
+        # pattern(src, ...) makes a Pattern from an image, a file path, or a Bezier (tiled at its bounds), and numbers are its size
+        from plotdevice import _ctx
+        from Quartz import CGDataProviderCopyData, CGImageGetDataProvider
+        def drawn(paint):
+            clear(all)
+            size(100, 100)
+            fill(paint)
+            rect(0, 0, 100, 100)
+            frame = _ctx.canvas.commit()
+            return memoryview(CGDataProviderCopyData(CGImageGetDataProvider(frame._render_to_cgimage(1.0, 2.0)))).tobytes()
+        path = 'tests/_in/plaid.png'
+        self.assertEqual(drawn(pattern(path, x=13, y=7, width=40)), drawn(image(path, 13, 7, width=40, plot=False)))
+        self.assertEqual(drawn(pattern(path, 20, 20)), drawn(image(path, width=20, height=20, plot=False)))
+        img = image(path, 50, 50, width=30, plot=False)
+        self.assertEqual(drawn(pattern(img)), drawn(img))
+        shape = star(50, 40, 5, 12, 6, fill='teal', plot=False)
+        (x, y), (w, h) = shape.bounds
+        moved = shape.copy()
+        moved.fit(x=0, y=0, width=w * 2) # plot() keeps a path's own transform, so move the path itself
+        with pattern(w * 2, h * 2, x=x, y=y) as tile:
+            plot(moved)
+        self.assertEqual(drawn(pattern(shape, width=w * 2)), drawn(tile)) # tiled at its bounds, from where it is
+        self.assertEqual(drawn(Pattern(shape, width=w * 2)), drawn(tile)) # the class takes the same arguments
+        self.assertEqual(drawn(Pattern(path, 20)), drawn(pattern(path, 20, 20)))
+        self.assertEqual(drawn(pattern(path, 20)), drawn(pattern(path, 20, 20))) # one number for both
+        for args in [(object(),), (path, 20, 20, 20)]:
+            with self.assertRaises(DeviceError):
+                pattern(*args)
 
     def test_vector_patterns_stay_vectors_in_pdfs(self):
         # svg, pdf & pattern() tiles draw their shapes rather than a bitmap
@@ -836,6 +902,27 @@ class DrawingTests(PlotDeviceTestCase):
         self.assertEqual(rendered(), before)
         tile.transform = Transform()
         self.assertEqual(drawn(tile), before)
+
+        # without a size, a block's tile spans what's drawn and tiles from where it was drawn, and x & y place a tile
+        with pattern() as fitted:
+            rect(40, 30, 16, 16, fill='teal')
+            oval(44, 34, 8, 8, fill='white')
+        with pattern(16, 16, x=40, y=30) as sized:
+            rect(0, 0, 16, 16, fill='teal')
+            oval(4, 4, 8, 8, fill='white')
+        self.assertEqual(drawn(fitted), drawn(sized))
+        with pattern(16) as square:
+            rect(0, 0, 16, 16, fill='teal')
+            oval(4, 4, 8, 8, fill='white')
+        self.assertEqual(drawn(square.copy().translate(40, 30)), drawn(sized)) # one number for both
+        with pattern(height=16) as keyword:
+            rect(0, 0, 16, 16, fill='teal')
+            oval(4, 4, 8, 8, fill='white')
+        self.assertEqual(drawn(keyword), drawn(square)) # as does a lone width or height
+        for args, opts in [((1, 2, 3), {}), ((5,), dict(height=3)), ((2, 2), dict(width=3))]:
+            with self.assertRaises(DeviceError):
+                with pattern(*args, **opts):
+                    pass
 
     @reference('drawing/background.png')
     def test_background(self):

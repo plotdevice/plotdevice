@@ -842,9 +842,17 @@ class Context(object):
             return clr
         return self._strokecolor
 
+    def pattern(self, *args, width=None, height=None, x=None, y=None):
+        """Make a Pattern from a file, Image, or Bezier (or draw its tile in a `with` block)"""
+        if args and not numlike(args[0]):
+            return Pattern(*args, width=width, height=height, x=x, y=y)
+        width, height = Pattern._dimensions(args, width, height)
+        if width is None or height is None:
+            width = height = height if width is None else width # map single dimensions to a square region
+        return self._pattern_block(width, height, x, y)
+
     @contextmanager
-    def pattern(self, width, height):
-        """Draw a tile in a `with` block and return it as a Pattern for fill(), stroke(), or background()"""
+    def _pattern_block(self, width, height, x, y):
         tile = Canvas(self.canvas.width, self.canvas.height, self.canvas.unit) # use the main canvas's size, so WIDTH & HEIGHT don't change
         tile.background = None
         swatch = Pattern.__new__(Pattern) # filled in once the tile is drawn
@@ -857,9 +865,21 @@ class Context(object):
         finally:
             for attr, val in rollback.items():
                 setattr(self, attr, val)
+
         swatch._image = Snapshot(tile) # placed by the outer transform
         swatch._image.transformmode = CORNER # at the tiling's origin
-        swatch._transform, swatch._size = Transform(), Size(width * tile.unit.basis, height * tile.unit.basis)
+
+        # if size is undefined, use the tile content's bounds
+        basis = tile.unit.basis
+        if width is None:
+            frame = swatch._image._canvas
+            origin, size = frame._extent(frame.grobs) # in canvas units
+            (ox, oy), size = origin * basis, size * basis
+        else:
+            (ox, oy), size = (0, 0), Size(width * basis, height * basis)
+        swatch._image.x = ox / basis if x is None else x
+        swatch._image.y = oy / basis if y is None else y
+        swatch._transform, swatch._size, swatch._origin = Transform(), size, (ox, oy)
 
     def _color_arg(self, args, kwargs=None, for_command=None):
         # the Pattern, Gradient, or Color a background(), fill(), or stroke() call describes

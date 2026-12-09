@@ -8,7 +8,7 @@ from ..lib import pathmatics
 from ..lib._native import PDPath
 from ..lib.io import Distiller
 from ..util import trim_zeroes, autorelease
-from .geometry import Size, px, inch, mm, cm, pica
+from .geometry import Size, Region, px, inch, mm, cm, pica
 from .profiles import Output, RGB, CMYK
 from .colors import Gradient
 from .effects import Effect, Stencil, Frob, _commit_all
@@ -166,6 +166,24 @@ class Frame(object):
         img.addRepresentation_(bitmap)
         img.setFlipped_(True)
         return img
+
+    def _extent(self, grobs):
+        # the bounds of the grobs' shapes (excluding strokes)
+        extent = Region()
+        for grob in grobs:
+            if isinstance(grob, (Stencil, Frob)):
+                box = self._extent(grob.contents)
+                if isinstance(grob, Stencil) and hasattr(grob, 'path') and not grob.evenodd:
+                    box = box.intersect(grob.path._screen_transform.apply(grob.path).bounds) # constrain to clip()'s bounds
+            elif isinstance(grob, Image):
+                box = grob._screen_transform.apply(grob._outline).bounds
+            elif isinstance(grob, Bezier):
+                box = grob._screen_transform.apply(grob).bounds
+            else:
+                path = grob.path # text's glyphs
+                box = path._screen_transform.apply(path).bounds
+            extent = extent.union(box)
+        return extent
 
     def _traced(self, grobs):
         # the union of the grobs' shapes, in the frame's px space

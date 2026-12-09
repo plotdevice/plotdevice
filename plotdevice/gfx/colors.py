@@ -572,25 +572,55 @@ class Color(object):
         return "#"+s
 
 class Pattern(object):
-    def __init__(self, img, *coords, x=None, y=None, width=None, height=None):
+    def __init__(self, src, *size, width=None, height=None, x=None, y=None):
         from .image import Image, Snapshot
-        if isinstance(img, Snapshot) or hasattr(img, 'commit'):
+        from .bezier import Bezier
+        width, height = Pattern._dimensions(size, width, height)
+        if isinstance(src, Bezier):
+            # tile the path at its bounds, scaled to the width or height
+            shape = src.copy()
+            shape.fit(width=width, height=height)
+            with _ctx._pattern_block(None, None, x, y) as tile:
+                _ctx.plot(shape)
+            src, width, height, x, y = tile, None, None, None, None # already sized & placed
+        elif isinstance(src, Snapshot) or hasattr(src, 'commit'):
             notimage = "Pattern() takes an image, not a canvas"
             raise DeviceError(notimage)
+        elif not isinstance(src, (str, Image, Pattern)):
+            badsrc = "a pattern can be made from an image, a file path or url, a Bezier, or another Pattern (not %s)" % type(src).__name__
+            raise DeviceError(badsrc)
 
-        # adjustments to the tiling, applied at its origin, and a pattern() tile's size
-        if isinstance(img, Pattern):
-            tile, self._transform, self._size = img._image, img._transform.copy(), img._size
+        # copy the pattern's tile & placement (or start from an untransformed image)
+        if isinstance(src, Pattern):
+            tile, self._transform, self._size, self._origin = src._image, src._transform.copy(), src._size, src._origin
         else:
-            tile, self._transform, self._size = img, Transform(), None
+            tile, self._transform, self._size, self._origin = src, Transform(), None, (0, 0)
 
         placement = {k: v for k, v in dict(x=x, y=y, width=width, height=height).items() if v is not None}
-        if isinstance(tile, Image) and not (coords or placement):
+        if isinstance(tile, Image) and not placement:
             self._image = tile.copy() # tiled from where it would draw
         elif isinstance(tile, Snapshot):
-            self._image = Snapshot(tile, *coords, **placement) # a pattern() tile, moved
+            # the snapshot is the whole canvas, so scale the tile's new size up to match
+            whole, cell = tile.size, tile._from_px(self._size)
+            for dim in ('width', 'height'):
+                if dim in placement:
+                    placement[dim] *= getattr(whole, dim) / getattr(cell, dim)
+            self._image = Snapshot(tile, **placement) # a pattern() tile, moved
         else:
-            self._image = Image(tile, *coords, **placement) # placed as image(tile, ...) would be
+            self._image = Image(tile, **placement) # placed as image(tile, ...) would be
+
+    @staticmethod
+    def _dimensions(size, width, height):
+        # a tile's width & height, from numbers (one for both) or the width= & height= keywords
+        if len(size) > 2:
+            badsize = "a pattern's size is one number, or a width and height (not %i numbers)" % len(size)
+            raise DeviceError(badsize)
+        if size and (width is not None or height is not None):
+            twice = "a pattern's size can be given as numbers or as width= & height=, not both"
+            raise DeviceError(twice)
+        if size:
+            return (size[0], size[0]) if len(size) == 1 else size
+        return width, height
 
     def _get_transform(self):
         return self._transform
@@ -648,6 +678,7 @@ class Pattern(object):
             snapshot = Frame(snapshot, frame.output) # in the colors of the frame it fills
         scale = abs(matrix.a * matrix.d - matrix.b * matrix.c) ** .5
         flip = (scale, 0, 0, -scale, 0, size.height * scale) # a y-up tile at the render's scale, for shadows in PDFs
+        x, y = self._origin
 
         def cell(info, port):
             NSGraphicsContext.saveGraphicsState()
@@ -656,6 +687,8 @@ class Pattern(object):
                 if snapshot is not None:
                     CGContextConcatCTM(port, flip)
                     CGContextClipToRect(port, ((0, 0), size)) # tiles end at the size pattern() gave them
+                    if x or y:
+                        CGContextTranslateCTM(port, -x, -y) # a tile sized to its drawing starts at the drawing's corner
                     snapshot.draw() # re-enters the render lock
                 elif vectors:
                     if isinstance(rep, NSPDFImageRep):

@@ -625,7 +625,7 @@ class TypographyTests(PlotDeviceTestCase):
                 mask = drawn(dpr, 'black', False, at)
                 dark = [max(mask[i * 4:i * 4 + 3]) < 8 for i in range(w * h)]
                 inside = [i for i in range(w * h) if all(dark[j] for j in (i - 2, i + 2, i - 2 * w, i + 2 * w) if 0 <= j < w * h)]
-                for paint in (Pattern(plaid), Pattern(plaid, 13, 7, width=40), tile):
+                for paint in (Pattern(plaid), Pattern(plaid, width=40, x=13, y=7), tile):
                     got, want = drawn(dpr, paint, False, at), drawn(dpr, paint, True, at)
                     off = sum(1 for i in inside if max(abs(got[i * 4 + k] - want[i * 4 + k]) for k in range(3)) > 8)
                     self.assertLess(off, len(inside) / 100, (at, dpr)) # a bitmap tile's seams may resample differently
