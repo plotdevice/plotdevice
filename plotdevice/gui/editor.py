@@ -22,7 +22,14 @@ def menu_index_of(menu, identifier):
             return i
     return -1
 
+# prevent webkit's undo manager from interfering with ace's
+_no_undo = NSUndoManager.alloc().init()
+_no_undo.disableUndoRegistration()
+
 class DraggyWebView(WKWebView):
+    def undoManager(self):
+        return _no_undo
+
     def draggingEntered_(self, sender):
         pb = sender.draggingPasteboard()
         options = { NSPasteboardURLReadingFileURLsOnlyKey:True,
