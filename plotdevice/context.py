@@ -11,7 +11,7 @@ from .util import _copy_attr, _copy_attrs, _flatten, numlike
 from .gfx.geometry import Dimension, IDENTITY, parse_coords
 from .gfx.typography import Layout
 from .gfx import *
-from .gfx.colors import _canonical
+from .gfx.colors import _canonical, Tilings
 from .gfx.profiles import Output
 from .gfx.image import Snapshot
 from .gfx.canvas import Canvas
@@ -37,6 +37,7 @@ class Context(object):
         self.canvas._ctx = self
         self._ns = {} if ns is None else ns
         self._imagecache = {}
+        self._tilecache = Tilings() # bitmap pattern renders
         self._statestack = []
         self._vars = []
         self._params = OrderedDict()

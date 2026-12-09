@@ -426,6 +426,7 @@ class Sandbox(object):
 
     def _exportComplete(self):
         self.session = None
+        self.context._tilecache.clear()
 
     def _cleanup(self):
         # self.session = None

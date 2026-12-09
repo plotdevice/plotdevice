@@ -20,6 +20,7 @@ class RenderState(threading.local):
     casting = None                 # a grob being redrawn to cast its shadow (so it knows to skip effects)
     committing = None              # the Frame with the canvas's grobs recolored for export/proofing
     pdf = (None, None)             # the document being drawn and its plotted-canvas layers (if any)
+    tilings = None                 # pattern renders for the frame's document, inherited by nested frames
 
     @contextmanager
     def using(self, **fields):
@@ -41,9 +42,9 @@ class RenderState(threading.local):
 
         # a frame with its own context (e.g., a pattern tile or PDF layer) starts outside whatever clips/shadows are in effect
         if port is not self.port:
-            return self.using(port=port, frame=frame, base_ctm=ctm, culling=within, clip_depth=0, casting=None)
+            return self.using(port=port, frame=frame, tilings=frame._tilings or self.tilings, base_ctm=ctm, culling=within, clip_depth=0, casting=None)
 
-        return self.using(frame=frame, base_ctm=ctm, culling=within)
+        return self.using(frame=frame, tilings=frame._tilings or self.tilings, base_ctm=ctm, culling=within)
 
     @contextmanager
     def compositing(self, grob):

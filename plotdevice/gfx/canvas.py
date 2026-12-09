@@ -10,7 +10,7 @@ from ..lib.io import Distiller
 from ..util import trim_zeroes, autorelease
 from .geometry import Size, Region, px, inch, mm, cm, pica
 from .profiles import Output, RGB, CMYK
-from .colors import Gradient
+from .colors import Gradient, Pattern
 from .effects import Effect, Stencil, Frob, _commit_all
 from .bezier import Bezier
 from .image import Image
@@ -129,6 +129,7 @@ class Frame(object):
             mode = src.output.mode if copying else (src._ctx._output.mode if src._ctx else RGB)
             output = Output.working(mode)
         self.output = output # from export(colors=), else the working space
+        self._tilings = src._tilings if copying else (src._ctx._tilecache if src._ctx else None) # its document's pattern renders
 
         # texts resolve their colors while committing
         with gfx._state.using(committing=self):
@@ -146,6 +147,11 @@ class Frame(object):
                 rect = ((0,0), self.pagesize)
                 if isinstance(self.background, Gradient):
                     self.background.fill(rect)
+                elif isinstance(self.background, Pattern) and self.background._resampled:
+                    port = gfx._state.port
+                    CGContextBeginPath(port)
+                    CGContextAddRect(port, rect)
+                    self.background._fill(port)
                 else:
                     CGContextSetFillColorWithColor(gfx._state.port, self.background.cgColor)
                     NSRectFillUsingOperation(rect, NSCompositeSourceOver)

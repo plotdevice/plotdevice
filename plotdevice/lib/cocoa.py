@@ -21,8 +21,9 @@ from Quartz import CALayer, CGAffineTransformConcat, CGAffineTransformInvert, CG
                    CGContextSetPatternPhase, CGContextSetRenderingIntent, CGContextSetShadowWithColor, \
                    CGContextSetStrokeColorWithColor, \
                    CGContextTranslateCTM, CGDataConsumerCreateWithCFData, CGImageCreateCopyWithColorSpace, \
-                   CGImageDestinationAddImage, CGImageDestinationCreateWithData, CGImageDestinationFinalize, \
-                   CGImageDestinationSetProperties, CGImageGetBitsPerComponent, CGImageGetBitsPerPixel, \
+                   CGImageCreateWithImageInRect, CGImageDestinationAddImage, CGImageDestinationCreateWithData, \
+                   CGImageDestinationFinalize, CGImageDestinationSetProperties, CGImageGetBitsPerComponent, \
+                   CGImageGetBitsPerPixel, \
                    CGImageGetBytesPerRow, CGImageGetColorSpace, CGImageGetDataProvider, CGImageGetHeight, \
                    CGImageGetWidth, CGImageMaskCreate, CGLayerCreateWithContext, CGLayerGetContext, \
                    CGPathAddCurveToPoint, CGPathAddLineToPoint, CGPathCloseSubpath, CGPathCreateCopy, \
