@@ -25,7 +25,7 @@ from .. import gfx
 PDSVGImageRep = objc.lookUpClass('PDSVGImageRep')
 
 _ctx = None
-__all__ = ("Image", 'ImageWriter', 'HEVC', 'H264', 'PRORES')
+__all__ = ("Image", 'HEVC', 'H264', 'PRORES')
 
 ### The bitmap/vector image-container (a.k.a. NSImage proxy) ###
 

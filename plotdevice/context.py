@@ -13,7 +13,7 @@ from .gfx.typography import Layout
 from .gfx import *
 from .gfx.colors import _canonical, Tilings
 from .gfx.profiles import Output
-from .gfx.image import Snapshot
+from .gfx.image import Snapshot, ImageWriter
 from .gfx.canvas import Canvas
 from . import gfx, lib, util, Halted, DeviceError
 

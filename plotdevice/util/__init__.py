@@ -17,7 +17,7 @@ from AppKit import NSBundle
 from plotdevice import DeviceError
 from .readers import read, XMLParser, Element
 
-__all__ = ('grid', 'random', 'shuffled', 'choice', 'ordered', 'order', 'files', 'read', 'autotext', '_copy_attr', '_copy_attrs', 'odict', 'ddict', 'adict')
+__all__ = ('grid', 'random', 'shuffled', 'choice', 'ordered', 'order', 'files', 'read', 'autotext', 'odict', 'ddict', 'adict')
 
 ### Utilities ###
 
