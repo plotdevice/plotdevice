@@ -93,8 +93,8 @@ from Foundation import CIAffineTransform, CIColorMatrix, CIContext, CIFilter, CI
                        NSNotFound, NSNotificationCenter, NSNull, NSObject, NSOffsetRect, NSOperationQueue, NSPoint, \
                        NSPointInRect, NSProcessInfo, NSRect, NSRectFromString, NSSelectorFromString, NSSize, \
                        NSString, \
-                       NSStringFromRect, NSTimer, NSTimeZone, NSURL, NSUndoManager, NSUserDefaults, NSUTF8StringEncoding, \
-                       NSWidth, NSZeroRect
+                       NSStringFromRect, NSTimer, NSTimeZone, NSURL, NSURLContentModificationDateKey, NSUndoManager, \
+                       NSUserDefaults, NSUTF8StringEncoding, NSWidth, NSZeroRect
 from WebKit import WKUserScript, WKUserScriptInjectionTimeAtDocumentStart, WKWebView, WKWebViewConfiguration
 from ColorSync import ColorSyncProfileCreate, ColorSyncProfileCreateWithName, ColorSyncTransformConvert, \
                       ColorSyncTransformCreate, kColorSync32BitFloat, kColorSyncAlphaNone, \

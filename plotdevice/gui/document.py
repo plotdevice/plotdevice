@@ -111,10 +111,12 @@ class PlotDeviceDocument(NSDocument):
         self.performSelectorOnMainThread_withObject_waitUntilDone_("_refresh", None, True)
 
     def _refresh(self):
-        doc_mtime = self.fileModificationDate().timeIntervalSince1970()
-        file_mtime = os.path.getmtime(self.fileURL().fileSystemRepresentation())
-        if file_mtime > doc_mtime:
-            self.revertToContentsOfURL_ofType_error_(self.fileURL(), self.fileType(), None)
+        url = self.fileURL()
+        url.removeCachedResourceValueForKey_(NSURLContentModificationDateKey)
+        ok, file_date, err = url.getResourceValue_forKey_error_(None, NSURLContentModificationDateKey, None)
+        is_newer = file_date.timeIntervalSinceDate_(self.fileModificationDate()) > 0
+        if is_newer and not self.isDocumentEdited():
+            self.revertToContentsOfURL_ofType_error_(url, self.fileType(), None)
 
 # `file's owner' in PlotDeviceDocument.xib
 class ScriptController(NSWindowController):
