@@ -65,7 +65,7 @@ var Editor = function(elt){
         "Edit":['selectline', 'splitIntoLines', 'addCursorAbove', 'addCursorBelow', 'centerselection',
                 'blockindent', 'blockoutdent', 'togglecomment','selectMoreAfter', 'selectMoreBefore',
                 'expandSnippet', 'startAutocomplete', 'movelinesup', 'movelinesdown','modifyNumberUp',
-                'modifyNumberDown'],
+                'modifyNumberDown', 'find', 'findnext', 'findprevious', 'replace'],
         "Python":[]
     }
     var that = {
@@ -139,7 +139,8 @@ var Editor = function(elt){
             // listen for commands that have key equivalents in the main menu and notify the
             // objc side of things when one of them is entered
             var cmd = e.command.name
-            for (const [cmds, menu] of Object.entries(_menu_cmds)){
+            if (e.returnValue === false) return // e.g., tab when there's no snippet to expand
+            for (const [menu, cmds] of Object.entries(_menu_cmds)){
                 if (cmds.includes(cmd)) app.flash_menu(menu)
             }
         },
