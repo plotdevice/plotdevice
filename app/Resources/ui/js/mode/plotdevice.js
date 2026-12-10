@@ -31,8 +31,8 @@ var PlotDeviceHighlightRules = function() {
 
     var plodClasses = [
        'Bezier', 'BezierPath', 'Color', 'Curve', 'Effect', 'Family', 'Font',
-       'Gradient', 'Grob', 'Image', 'Mask', 'PathElement', 'Pattern', 'Point',
-       'Region', 'Shadow', 'Size', 'Stylesheet', 'Text', 'Transform', 'Variable',
+       'Gradient', 'Grob', 'Image', 'PathElement', 'Pattern', 'Point',
+       'Region', 'Shadow', 'Size', 'Stencil', 'Stylesheet', 'Text', 'Transform', 'Variable',
        'adict', 'ddict', 'odict'
     ]
 
@@ -40,11 +40,12 @@ var PlotDeviceHighlightRules = function() {
 
     var plodNumeric = [
         'BEVEL', 'BOOLEAN', 'BUTT', 'BUTTON', 'CENTER', 'CLOSE', 'CMYK', 'CORNER',
-        'CURVETO', 'DEFAULT', 'DEGREES', 'FORTYFIVE', 'FRAME', 'GREY', 'HEIGHT', 'HSV',
+        'CURVETO', 'DEGREES', 'FOGRA39', 'FOGRA47', 'FORTYFIVE', 'FRAME', 'GRACOL',
+        'GRACOL_UNCOATED', 'GREY', 'H264', 'HEIGHT', 'HEVC', 'HSB', 'HSV',
         'JUSTIFY', 'KEY_BACKSPACE', 'KEY_DOWN', 'KEY_ESC', 'KEY_LEFT', 'KEY_RIGHT',
         'KEY_TAB', 'KEY_UP', 'LEFT', 'LINETO', 'MITER', 'MOUSEX', 'MOUSEY', 'mousedown',
-        'MOVETO', 'NORMAL', 'NUMBER',
-        'PAGENUM', 'PERCENT', 'RADIANS', 'RGB', 'RIGHT', 'ROUND', 'SQUARE', 'TEXT', 'WIDTH',
+        'MOVETO', 'NORMAL', 'NUMBER', 'P3', 'PAGENUM', 'PERCENT', 'PRORES', 'RADIANS',
+        'REC2020', 'REC709', 'RGB', 'RIGHT', 'ROUND', 'SQUARE', 'SRGB', 'SWOP', 'TEXT', 'WIDTH',
         'cm', 'inch', 'mm', 'pi', 'pica', 'px', 'tau'
     ]
 
@@ -54,9 +55,9 @@ var PlotDeviceHighlightRules = function() {
         'capstyle', 'choice', 'clear', 'clip', 'closepath', 'color', 'colormode',
         'colorrange', 'curveto', 'drawpath', 'ellipse', 'endclip', 'endpath',
         'export', 'files', 'fill', 'findpath', 'font', 'fonts', 'fontsize',
-        'geometry', 'grid', 'image', 'imagesize', 'joinstyle', 'layout', 'line', 'lineheight',
+        'geometry', 'grid', 'halt', 'image', 'imagesize', 'joinstyle', 'layout', 'line', 'lineheight',
         'lineto', 'mask', 'measure', 'moveto', 'nofill', 'noshadow', 'nostroke',
-        'order', 'ordered', 'outputmode', 'oval', 'paginate', 'pen', 'plot', 'poly', 'pop',
+        'order', 'ordered', 'outputmode', 'oval', 'paginate', 'pattern', 'pen', 'plot', 'poly', 'pop',
         'push', 'random', 'read', 'rect', 'reset', 'rotate', 'scale', 'shadow',
         'shuffled', 'size', 'skew', 'speed', 'star', 'stroke', 'strokewidth',
         'stylesheet', 'text', 'textheight', 'textmetrics', 'textpath', 'textwidth',

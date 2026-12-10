@@ -14,6 +14,7 @@ var PLOTDEVICE_SYMBOL_DOCS = {
 
     // Line & Color
     color: "https://plotdevice.io/ref/Line+Color#color()",
+    pattern: "https://plotdevice.io/ref/Line+Color#pattern()",
     stroke: "https://plotdevice.io/ref/Line+Color#stroke()",
     fill: "https://plotdevice.io/ref/Line+Color#fill()",
     pen: "https://plotdevice.io/ref/Line+Color#pen()",
@@ -104,6 +105,7 @@ var PLOTDEVICE_SYMBOL_DOCS = {
     // Objects: Line & Color
     Color: "https://plotdevice.io/ref/Line+Color#Color",
     Gradient: "https://plotdevice.io/ref/Line+Color#Gradient",
+    Pattern: "https://plotdevice.io/ref/Line+Color#Pattern",
     Shadow: "https://plotdevice.io/ref/Line+Color#Shadow",
 
     // Objects: Transform
@@ -129,7 +131,20 @@ var PLOTDEVICE_SYMBOL_DOCS = {
     tau: "https://plotdevice.io/ref/Misc#constants",
     RGB: "https://plotdevice.io/ref/Misc#constants",
     HSV: "https://plotdevice.io/ref/Misc#constants",
+    HSB: "https://plotdevice.io/ref/Misc#constants",
     CMYK: "https://plotdevice.io/ref/Misc#constants",
+    P3: "https://plotdevice.io/ref/Misc#color-spaces",
+    SRGB: "https://plotdevice.io/ref/Misc#color-spaces",
+    REC709: "https://plotdevice.io/ref/Misc#color-spaces",
+    REC2020: "https://plotdevice.io/ref/Misc#color-spaces",
+    GRACOL: "https://plotdevice.io/ref/Misc#color-spaces",
+    GRACOL_UNCOATED: "https://plotdevice.io/ref/Misc#color-spaces",
+    SWOP: "https://plotdevice.io/ref/Misc#color-spaces",
+    FOGRA39: "https://plotdevice.io/ref/Misc#color-spaces",
+    FOGRA47: "https://plotdevice.io/ref/Misc#color-spaces",
+    HEVC: "https://plotdevice.io/ref/Misc#codecs",
+    H264: "https://plotdevice.io/ref/Misc#codecs",
+    PRORES: "https://plotdevice.io/ref/Misc#codecs",
     CENTER: "https://plotdevice.io/ref/Misc#constants",
     CORNER: "https://plotdevice.io/ref/Misc#constants",
     DEGREES: "https://plotdevice.io/ref/Misc#constants",
@@ -142,11 +157,11 @@ var PLOTDEVICE_SYMBOL_DOCS = {
     LINETO: "https://plotdevice.io/ref/Misc#constants",
     CURVETO: "https://plotdevice.io/ref/Misc#constants",
     CLOSE: "https://plotdevice.io/ref/Misc#constants",
-    MITER: "https://plotdevice.io/ref/Misc#constants",
-    ROUND: "https://plotdevice.io/ref/Misc#constants",
-    BEVEL: "https://plotdevice.io/ref/Misc#constants",
-    BUTT: "https://plotdevice.io/ref/Misc#constants",
-    SQUARE: "https://plotdevice.io/ref/Misc#constants",
+    MITER: "https://plotdevice.io/ref/Misc#join-styles",
+    ROUND: "https://plotdevice.io/ref/Misc#join-styles",
+    BEVEL: "https://plotdevice.io/ref/Misc#join-styles",
+    BUTT: "https://plotdevice.io/ref/Misc#join-styles",
+    SQUARE: "https://plotdevice.io/ref/Misc#join-styles",
     NORMAL: "https://plotdevice.io/ref/Misc#constants",
     FORTYFIVE: "https://plotdevice.io/ref/Misc#constants",
     NUMBER: "https://plotdevice.io/ref/Misc#constants",
@@ -180,21 +195,29 @@ var PLOTDEVICE_SYMBOL_USAGE = {
     size: [`size(width, height, unit=px)`],
     speed: [`speed(fps)`],
     background: [
-        `background(r, g, b, a=1.0)`,
-        `background(h, s, b, a=1.0)`,
-        `background(c, m, y, k, a=1.0)`,
-        `background(k, a=1.0)`,
-        `background(color)`,
-        `background(None) # transparent backdrop`,
-        `background(*colors, angle, steps=[0,1]) # axial gradient`,
-        `background(*colors, steps=[0,1], center=[0,0]) # radial gradient`
+        `background(r, g, b, a=1.0, mode=RGB, space=P3, range=1.0)`,
+        `background(h, s, b, a=1.0, mode=HSB, space=P3, range=1.0)`,
+        `background(c, m, y, k, a=1.0, mode=CMYK)`,
+        `background(k, a=1.0) # greyscale`,
+        `background(Color) # a Color object`,
+        `background(None)  # transparent backdrop`,
+        `background(*colors, angle, steps=[0,1])        # linear gradient`,
+        `background(*colors, steps=[0,1], center=[0,0]) # radial gradient`,
+        `background(Gradient)                           # a Gradient object`,
+        `background(filename)                           # path to a bitmap or vector file`,
+        `background(Image)                              # a bitmap or vector Image object`,
+        `background(Pattern)                            # a Pattern object`
     ],
     geometry: [`geometry(units)`],
     export: [
-        `export("spool.pdf", cmyk=False)`,
-        `export("spool.png", zoom=2)`,
-        `with export("movie.mov", fps=30, bitrate=1.0):`,
+        `export("screengrab.png", zoom=2) # export at retina-density`,
+        `export("narrow.png", colors=SRGB) # export with narrow gamut RGB colors`,
+        `export("spool.pdf", colors=FOGRA39) # export a press-ready PDF/X in CMYK`,
+        `with export("movie.mov", fps=30, codec=HEVC):`,
         `    ... # draw movie frames`,
+        ``,
+        `with export("anim.gif", fps=30, loop=0):`,
+        `    ... # draw gif frames`
     ],
     plot: [`plot(grob)`],
     clear: [
@@ -208,29 +231,47 @@ var PLOTDEVICE_SYMBOL_USAGE = {
 
     // Line & Color
     color: [
-        `color(mode=RGB, range=1.0) # the default color mode and range`,
-        `color(range=255)           # use 0-255 component values rather than 0–1`,
-        `color(HSV)                 # color-related commands will expect HSV values`,
+        `color(mode=RGB, range=1.0, space=P3) # wide-gamut 0–1 RGB values by default`,
+        `color(space=SRGB) # interpret hex and component values in the web-standard gamut`,
+        `color(range=255)  # use 0-255 component values rather than 0–1`,
+        `color(HSV)        # color-related commands will expect HSV values`,
         `color(r, g, b, a=1)        # RGB mode`,
         `color(h, s, v, a=1)        # HSV mode`,
         `color(c, m, y, k, a=1)     # CMYK mode`,
         `color(v, a=1)`
     ],
+    pattern: [
+        `pattern(src, width=None, height=None, x=None, y=None)`,
+        `with pattern(width, height, x=None, y=None) as tile:`,
+        `    ... # draw the pattern's content`
+    ],
     stroke: [
-        `stroke(r, g, b, a=1.0)`,
-        `stroke(h, s, v, a=1.0)`,
-        `stroke(c, m, y, k, a=1.0)`,
-        `stroke(v, a=1.0)`,
-        `stroke(color)`
+        `stroke(r, g, b, a=1.0, mode=RGB, space=P3, range=1.0)`,
+        `stroke(h, s, b, a=1.0, mode=HSB, space=P3, range=1.0)`,
+        `stroke(c, m, y, k, a=1.0, mode=CMYK)`,
+        `stroke(k, a=1.0) # greyscale`,
+        `stroke(Color) # a Color object`,
+        `stroke(None)  # no stroke`,
+        `stroke(*colors, angle, steps=[0,1])        # linear gradient`,
+        `stroke(*colors, steps=[0,1], center=[0,0]) # radial gradient`,
+        `stroke(Gradient)                           # a Gradient object`,
+        `stroke(filename)                           # path to a bitmap or vector file`,
+        `stroke(Image)                              # a bitmap or vector Image object`,
+        `stroke(Pattern)                            # a Pattern object`
     ],
     fill: [
-        `fill(r, g, b, a=1.0)`,
-        `fill(h, s, v, a=1.0)`,
-        `fill(c, m, y, k, a=1.0)`,
-        `fill(v, a=1.0)`,
-        `fill(color)`,
-        `fill(*colors, angle, steps=[0,1]) # axial gradient`,
-        `fill(*colors, steps=[0,1], center=[0,0]) # radial gradient`
+        `fill(r, g, b, a=1.0, mode=RGB, space=P3, range=1.0)`,
+        `fill(h, s, b, a=1.0, mode=HSB, space=P3, range=1.0)`,
+        `fill(c, m, y, k, a=1.0, mode=CMYK)`,
+        `fill(k, a=1.0) # greyscale`,
+        `fill(Color) # a Color object`,
+        `fill(None)  # no fill`,
+        `fill(*colors, angle, steps=[0,1])        # linear gradient`,
+        `fill(*colors, steps=[0,1], center=[0,0]) # radial gradient`,
+        `fill(Gradient)                           # a Gradient object`,
+        `fill(filename)                           # path to a bitmap or vector file`,
+        `fill(Image)                              # a bitmap or vector Image object`,
+        `fill(Pattern)                            # a Pattern object`
     ],
     pen: [`pen(nib, join=MITER, cap=BUTT, dash=None)`],
     capstyle: [`capstyle(style)`],
@@ -277,7 +318,7 @@ var PLOTDEVICE_SYMBOL_USAGE = {
     autoclosepath: [`autoclosepath(close=True)`],
     beginpath: [`beginpath(x=None, y=None)`],
     drawpath: [`drawpath(path)`],
-    endpath: [`endpath(draw=True)`],
+    endpath: [`endpath(plot=True)`],
     findpath: [`findpath(list, curvature=1.0)`],
 
     // Transform
@@ -285,14 +326,14 @@ var PLOTDEVICE_SYMBOL_USAGE = {
         `transform(mode)`,
         `transform(matrix=[m11, m21, m12, m22, tX, tY])`,
         `with transform(mode=None, matrix=None):`,
-        `    ... # drawing & transformation commands`,
+        `    ... # drawing & transformation commands`
     ],
     translate: [`translate(x, y)`],
     rotate: [
         `rotate(amount) # amount to rotate (in default unit)`,
         `rotate(percent=0.5) # 0 ... 1.0`,
         `rotate(degrees=180) # 0 ... 360`,
-        `rotate(radians=pi)  # 0 ... 2*pi`
+        `rotate(radians=pi)  # 0 ... 2*pi (a.k.a. tau)`
     ],
     scale: [`scale(x, y=None)`],
     skew: [`skew(x, y=None)`],
@@ -312,7 +353,7 @@ var PLOTDEVICE_SYMBOL_USAGE = {
 
     // Typography
     font: [`font(family, weight, size, italic=False, **options)`],
-    layout: [`layout(**options)`],
+    layout: [`layout(align=LEFT, indent=0, hyphenate=False, margin=0, spacing=0, leading=1.2)`],
     stylesheet: [
         `stylesheet("name", *font, **options) # define a style`,
         `stylesheet("name") # retrieve a preexisting style`,
@@ -333,7 +374,7 @@ var PLOTDEVICE_SYMBOL_USAGE = {
     textmetrics: [`textmetrics(txt, width=None)`],
     textwidth: [`textwidth(txt, width=None)`],
 
-    // Misc (Utility & Entropy)
+    // Utility
     read: [`read(path, format=None, encoding='utf-8', cols=None, dict=dict)`],
     measure: [
         `measure(grob)`,
@@ -350,6 +391,8 @@ var PLOTDEVICE_SYMBOL_USAGE = {
     ],
     imagesize: [`imagesize(path)`],
     open: [`open(path).read()`],
+
+    // Entropy
     random: [`random(v1=None, v2=None)`],
     choice: [`choice(sequence)`],
     shuffled: [`shuffled(sequence)`],
@@ -357,15 +400,16 @@ var PLOTDEVICE_SYMBOL_USAGE = {
     grid: [`grid(cols, rows, colsize=1, rowsize=1)`],
     autotext: [`autotext()`],
 
+    // Objects: Line & Color
+    Color: [`Color()`],
+    Pattern: [`Pattern(src, width=None, height=None, x=None, y=None)`],
+    Gradient: [`Gradient(*colors, steps=[0,1], angle=0)`],
+    Shadow: [`Shadow(color, blur=10, offset=(5,5))`],
+
     // Objects: Drawing
     Bezier: [`Bezier()`],
     Curve: [`Curve()`],
     Context: [`Context()`],
-
-    // Objects: Line & Color
-    Color: [`Color()`],
-    Gradient: [`Gradient(*colors, steps=[0,1], angle=0)`],
-    Shadow: [`Shadow(color, blur=10, offset=(5,5))`],
 
     // Objects: Transform
     Point: [`Point(x, y)`],
