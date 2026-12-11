@@ -88,9 +88,12 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
             setattr(_ctx, attr, val)
 
     def copy(self):
+        return self._clone(PDPath(self._pdpath))
+
+    def _clone(self, pdpath):
         # pull all state from the original object (rather than inheriting from _ctx)
         clone = Bezier.__new__(Bezier)
-        clone._pdpath = PDPath(self._pdpath)
+        clone._pdpath = pdpath
         clone._transform = self._transform.copy()
         clone._effects = self._effects.copy()
         clone._fillcolor = _copy_attr(self._fillcolor)
@@ -99,6 +102,12 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
         clone._fulcrum, clone._transformmode = self._fulcrum, self._transformmode
         clone._needs_closure = False
         return clone
+
+    def _derive(self, pdpath):
+        # this path with a new outline
+        derived = self._clone(pdpath)
+        derived._fulcrum = self.center # or it would move to the new outline's middle
+        return derived
 
     ### Path methods ###
 
@@ -345,7 +354,7 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
 
     @property
     def contours(self):
-        return pathmatics.contours(self)
+        return [self._derive(contour._pdpath) for contour in pathmatics.contours(self)]
 
     ### Drawing methods ###
 
@@ -535,69 +544,76 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
 
     ### Clipping operations ###
 
+    def _local(self, other):
+        # the other path's geometry in this one's untransformed space
+        if (other._screen_matrix, other._grid.dpx) == (self._screen_matrix, self._grid.dpx):
+            return other._pdpath
+        t = Transform(other._grid.to_px)
+        t.append(other._screen_transform)
+        t.append(self._screen_transform.inverse)
+        t.append(self._grid.from_px)
+        return t.apply(other._pdpath)
+
     def intersects(self, other):
-        return pathmatics.intersects(self._pdpath, other._pdpath)
+        return pathmatics.intersects(self._pdpath, self._local(other))
 
     def union(self, other, flatness=0.1):
-        return Bezier(pathmatics.union(self._pdpath, other._pdpath, flatness))
+        return self._derive(pathmatics.union(self._pdpath, self._local(other), flatness))
 
     def intersect(self, other, flatness=0.1):
-        return Bezier(pathmatics.intersect(self._pdpath, other._pdpath, flatness))
+        return self._derive(pathmatics.intersect(self._pdpath, self._local(other), flatness))
 
     def difference(self, other, flatness=0.1):
-        return Bezier(pathmatics.difference(self._pdpath, other._pdpath, flatness))
+        return self._derive(pathmatics.difference(self._pdpath, self._local(other), flatness))
 
     def xor(self, other, flatness=0.1):
-        return Bezier(pathmatics.xor(self._pdpath, other._pdpath, flatness))
+        return self._derive(pathmatics.xor(self._pdpath, self._local(other), flatness))
 
     def trace(self, nib=None, join=None, cap=None):
         """Returns a new Bezier representing this path's outline as though it
         were stroked with the given weight and line style -- converting what
         would be painted as a stroke into ordinary fillable geometry.
 
-        Any of nib/join/cap that are omitted default to the canvas's current
-        pen settings (see pen()).
+        Any of nib/join/cap that are omitted default to this path's own pen
+        settings (see pen()). The new path is filled with this one's stroke
+        color and has no stroke.
         """
         if nib is None:
-            nib = _ctx._penstyle.nib
+            nib = self._penstyle.nib
         if join is None:
-            join = _ctx._penstyle.join
+            join = self._penstyle.join
         if cap is None:
-            cap = _ctx._penstyle.cap
+            cap = self._penstyle.cap
         if join not in _JOINSTYLE:
             badstyle = 'Line join style should be MITER, ROUND or BEVEL.'
             raise DeviceError(badstyle)
         if cap not in _CAPSTYLE:
             badstyle = 'Line cap style should be BUTT, ROUND or SQUARE.'
             raise DeviceError(badstyle)
-        traced = Bezier(pathmatics.stroke_to_fill(self._pdpath, nib, _CAPSTYLE[cap], _JOINSTYLE[join]))
-        traced._fulcrum = self._fulcrum
+        traced = self._derive(pathmatics.stroke_to_fill(self._pdpath, nib, _CAPSTYLE[cap], _JOINSTYLE[join]))
+        traced._fillcolor, traced._strokecolor = self._strokecolor, None # filled with what the stroke would paint
         return traced
 
     def inset(self, delta, join=None, miter=10.0):
         """Returns a new Bezier with this path's boundary shrunk (delta > 0)
         or grown (delta < 0) by delta canvas units.
 
-        join (omitted defaults to the canvas's current pen() join) controls
+        join (defaulting to this path's setting if omitted) controls
         the corner style where the inset boundary bends: MITER, ROUND, or
         BEVEL.
         """
         if join is None:
-            join = _ctx._penstyle.join
+            join = self._penstyle.join
         if join not in _JOINSTYLE:
             badstyle = 'Line join style should be MITER, ROUND or BEVEL.'
             raise DeviceError(badstyle)
-        inset = Bezier(pathmatics.offset(self._pdpath, -delta, _JOINSTYLE[join], miter))
-        inset._fulcrum = self._fulcrum
-        return inset
+        return self._derive(pathmatics.offset(self._pdpath, -delta, _JOINSTYLE[join], miter))
 
     def simplify(self, epsilon=1.0):
         """Returns a new Bezier with redundant points removed -- every
         remaining point stays within epsilon canvas units of the original
         boundary."""
-        simple = Bezier(pathmatics.simplify(self._pdpath, epsilon))
-        simple._fulcrum = self._fulcrum
-        return simple
+        return self._derive(pathmatics.simplify(self._pdpath, epsilon))
 
     @property
     def area(self):

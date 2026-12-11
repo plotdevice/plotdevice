@@ -265,11 +265,13 @@ class DrawingTests(PlotDeviceTestCase):
 
     @reference('drawing/paths-trace-default-pen.png')
     def test_paths_trace_default_pen(self):
-        # omitted nib/cap/join fall back to the canvas's current pen() settings
+        # omitted nib/cap/join fall back to the path's own pen() settings
         size(125, 125)
         pen(12, cap=ROUND, join=ROUND)
         path = arc(62.5, 62.5, 40, plot=False)
+        pen(3, cap=BUTT, join=MITER) # the canvas's pen when tracing doesn't matter
         outline = path.trace()
+        self.assertEqual(outline._pdpath.elements(), path.trace(nib=12, cap=ROUND, join=ROUND)._pdpath.elements())
         with stroke(None), fill(0.2):
             bezier(outline)
 
@@ -320,6 +322,13 @@ class DrawingTests(PlotDeviceTestCase):
         with stroke(None), fill(0):
             bezier(path.inset(10))
 
+        # an omitted join comes from the path's own pen, not the canvas's
+        with pen(join=ROUND):
+            pointy = star(87, 54, points=5, outer=30, inner=12, plot=False)
+        grown = pointy.inset(-4)._pdpath.elements()
+        self.assertEqual(grown, pointy.inset(-4, join=ROUND)._pdpath.elements())
+        self.assertNotEqual(grown, pointy.inset(-4, join=MITER)._pdpath.elements())
+
     @reference('drawing/paths-inset-join.png')
     def test_paths_inset_join(self):
         # a sharply-pointed star exercises inset()'s corner styles at acute
@@ -349,6 +358,41 @@ class DrawingTests(PlotDeviceTestCase):
         path = oval(0, 0, 40, 40, plot=False)
         with self.assertRaises(DeviceError):
             path.inset(5, join="bogus")
+
+    def test_derived_paths_keep_their_sources_state(self):
+        # clipper results and contours take their source's state and draw where it does,
+        # whatever the canvas's state when they're made
+        from plotdevice import _ctx
+        from Quartz import CGDataProviderCopyData, CGImageGetDataProvider
+        def pixels(path):
+            clear(all)
+            plot(path, stroke=None) # just the fill, since a stroke's ends can start at a different corner
+            frame = _ctx.canvas.commit()
+            return memoryview(CGDataProviderCopyData(CGImageGetDataProvider(frame._render_to_cgimage(1.0, 1.0)))).tobytes()
+        size(100, 100)
+        with transform():
+            translate(10, 5)
+            box = rect(20, 20, 50, 30, fill='red', stroke='green', plot=False)
+        box.rotate(30)
+        fill('blue')
+        rotate(45)
+        traced = box.trace(4)
+        self.assertEqual((traced.fill, traced.stroke), (box.stroke, None)) # painted as the stroke was
+        for derived in (box.inset(0), box.simplify(), box.union(box), box.contours[0]):
+            self.assertEqual((derived.fill, derived.stroke), (box.fill, box.stroke))
+            self.assertEqual(pixels(derived), pixels(box))
+
+        # and turn around its center rather than their own bounds' middle
+        wedge = oval(10, 20, 40, 60, range=90, plot=False)
+        for derived in (wedge.union(wedge), wedge.trace(4), wedge.contours[0]):
+            self.assertEqual(tuple(derived.center), (30, 50))
+
+        # booleans see the other path where it's drawn
+        moved = box.copy()
+        moved.translate(15, 10)
+        overlap = box.intersect(moved).area
+        self.assertLess(overlap, box.area - 100)
+        self.assertAlmostEqual(box.union(moved).area, 2 * box.area - overlap, places=1)
 
     @reference('drawing/paths-simplify.png')
     def test_paths_simplify(self):
