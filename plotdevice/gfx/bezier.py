@@ -554,20 +554,26 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
         t.append(self._grid.from_px)
         return t.apply(other._pdpath)
 
+    def _flatness(self, flatness=0.1):
+        # a curve-flattening tolerance in px, converted to this path's own units
+        a, b, c, d, _, _ = self._transform.matrix
+        scale = abs(a * d - b * c) ** 0.5 or 1.0
+        return min(max(flatness, 0.01), 5.0) / (self._grid.dpx * scale)
+
     def intersects(self, other):
-        return pathmatics.intersects(self._pdpath, self._local(other))
+        return pathmatics.intersects(self._pdpath, self._local(other), self._flatness())
 
     def union(self, other, flatness=0.1):
-        return self._derive(pathmatics.union(self._pdpath, self._local(other), flatness))
+        return self._derive(pathmatics.union(self._pdpath, self._local(other), self._flatness(flatness)))
 
     def intersect(self, other, flatness=0.1):
-        return self._derive(pathmatics.intersect(self._pdpath, self._local(other), flatness))
+        return self._derive(pathmatics.intersect(self._pdpath, self._local(other), self._flatness(flatness)))
 
     def difference(self, other, flatness=0.1):
-        return self._derive(pathmatics.difference(self._pdpath, self._local(other), flatness))
+        return self._derive(pathmatics.difference(self._pdpath, self._local(other), self._flatness(flatness)))
 
     def xor(self, other, flatness=0.1):
-        return self._derive(pathmatics.xor(self._pdpath, self._local(other), flatness))
+        return self._derive(pathmatics.xor(self._pdpath, self._local(other), self._flatness(flatness)))
 
     def trace(self, nib=None, join=None, cap=None):
         """Returns a new Bezier representing this path's outline as though it
@@ -607,18 +613,18 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
         if join not in _JOINSTYLE:
             badstyle = 'Line join style should be MITER, ROUND or BEVEL.'
             raise DeviceError(badstyle)
-        return self._derive(pathmatics.offset(self._pdpath, -delta, _JOINSTYLE[join], miter))
+        return self._derive(pathmatics.offset(self._pdpath, -delta, _JOINSTYLE[join], miter, self._flatness()))
 
     def simplify(self, epsilon=1.0):
         """Returns a new Bezier with redundant points removed -- every
         remaining point stays within epsilon canvas units of the original
         boundary."""
-        return self._derive(pathmatics.simplify(self._pdpath, epsilon))
+        return self._derive(pathmatics.simplify(self._pdpath, epsilon, self._flatness()))
 
     @property
     def area(self):
         """The total filled area enclosed by this path, in canvas units squared."""
-        return pathmatics.area(self._pdpath)
+        return pathmatics.area(self._pdpath, self._flatness())
 
 class Curve(object):
 

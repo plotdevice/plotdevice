@@ -8,6 +8,8 @@
 
 using namespace Clipper2Lib;
 
+static const int PRECISION = 6; // decimal places of the path's units kept by booleans and offsets
+
 struct PDContours {
     PathsD paths;
     std::vector<bool> closed; // whether each contour ended with a close
@@ -110,7 +112,7 @@ boolean_op(PDBooleanOp op, const PDContours *a, const PDContours *b, PathsD &res
         default:            return false;
     }
 
-    ClipperD clipper;
+    ClipperD clipper(PRECISION);
     clipper.AddSubject(a->paths);
     clipper.AddClip(b->paths);
     return clipper.Execute(clipType, FillRule::NonZero, result);
@@ -146,7 +148,7 @@ pd_contours_offset(const PDContours *contours, double delta, CGLineJoin join, do
     PathsD polygons;
     std::copy_if(contours->paths.begin(), contours->paths.end(), std::back_inserter(polygons),
                  [](const PathD &contour) { return contour.size() >= 3; });
-    return to_cgpath(InflatePaths(polygons, delta, jt, EndType::Polygon, miterLimit));
+    return to_cgpath(InflatePaths(polygons, delta, jt, EndType::Polygon, miterLimit, PRECISION));
 }
 
 CGMutablePathRef

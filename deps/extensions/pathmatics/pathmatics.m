@@ -235,13 +235,13 @@ path_operation(CGPathRef p1, CGPathRef p2, PDBooleanOp op, float flatness)
 }
 
 static bool
-intersects_path(CGPathRef p1, CGPathRef p2)
+intersects_path(CGPathRef p1, CGPathRef p2, float flatness)
 {
     // bounds intersecting make it a possibility - find the intersection and see if it's empty.
     if ( !CGRectIntersectsRect( CGPathGetPathBoundingBox(p1), CGPathGetPathBoundingBox(p2) ))
         return false;
-    PDContours *contours1 = flatten(p1, 0.1);
-    PDContours *contours2 = flatten(p2, 0.1);
+    PDContours *contours1 = flatten(p1, flatness);
+    PDContours *contours2 = flatten(p2, flatness);
     bool hit = pd_contours_intersect(contours1, contours2);
     pd_contours_free(contours1);
     pd_contours_free(contours2);
@@ -281,7 +281,7 @@ parse_paths(PyObject *pyObject1, PyObject *pyObject2, CGPathRef *path1, CGPathRe
 static float
 clamp_flatness(float flatness)
 {
-    return flatness < 0.01 ? 0.01 : flatness > 5.0 ? 5.0 : flatness;
+    return flatness < 0.0001 ? 0.0001 : flatness > 5.0 ? 5.0 : flatness;
 }
 
 static PyObject *
@@ -298,14 +298,16 @@ cPathmatics_intersects(PyObject *self, PyObject *args)
 {
     PyObject *pyObject1, *pyObject2;
     CGPathRef path1, path2;
-    if (!PyArg_ParseTuple(args, "OO", &pyObject1, &pyObject2) || !parse_paths(pyObject1, pyObject2, &path1, &path2))
+    float flatness = 0.1;
+    if (!PyArg_ParseTuple(args, "OO|f", &pyObject1, &pyObject2, &flatness) || !parse_paths(pyObject1, pyObject2, &path1, &path2))
         return NULL;
+    flatness = clamp_flatness(flatness);
 
     bool hit;
     CGPathRetain(path1);
     CGPathRetain(path2);
     Py_BEGIN_ALLOW_THREADS
-    hit = intersects_path(path1, path2);
+    hit = intersects_path(path1, path2, flatness);
     Py_END_ALLOW_THREADS
     CGPathRelease(path1);
     CGPathRelease(path2);

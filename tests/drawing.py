@@ -394,6 +394,23 @@ class DrawingTests(PlotDeviceTestCase):
         self.assertLess(overlap, box.area - 100)
         self.assertAlmostEqual(box.union(moved).area, 2 * box.area - overlap, places=1)
 
+    def test_clipper_results_are_as_fine_in_any_unit(self):
+        # curves flatten to within 0.1px and results keep their precision, whatever the canvas's unit
+        for unit in (px, cm, inch):
+            k = 1 / unit.basis # px in the canvas's unit
+            size(400 * k, 400 * k, unit)
+            circle = oval(50 * k, 50 * k, 300 * k, 300 * k, plot=False)
+            for result in (circle.union(circle), circle.inset(.01 * k), circle.simplify(1e-6)):
+                pts = [(el.x, el.y) for el in result if el.cmd != CLOSE]
+                gaps = [abs(150 * k - math.hypot((x0 + x1) / 2 - 200 * k, (y0 + y1) / 2 - 200 * k)) for (x0, y0), (x1, y1) in zip(pts, pts[1:])]
+                self.assertLess(max(gaps) / k, 0.1)
+
+        box = rect(1, 1, 1.333, 1.777, plot=False) # in inches, where 0.01 units is 0.72px
+        moved = rect(1.4567, 1.1234, 1.333, 1.777, plot=False)
+        (x, y), (w, h) = box.union(moved).bounds
+        self.assertAlmostEqual(x + w, 1 + 1.333 + 0.4567, places=5)
+        self.assertAlmostEqual(y + h, 1 + 1.777 + 0.1234, places=5)
+
     @reference('drawing/paths-simplify.png')
     def test_paths_simplify(self):
         # a dense, noisy polyline (the kind of thing simplify() is actually
