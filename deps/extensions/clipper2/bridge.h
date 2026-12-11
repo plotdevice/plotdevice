@@ -12,9 +12,8 @@ extern "C" {
 #endif
 
 // A flattened path's contours, collected element by element. A close repeats
-// the contour's start, a lineto after one starts a new contour there, and
-// contours of fewer than 3 points (which can't enclose any area) are dropped
-// as they end. Call pd_contours_end after the last element.
+// the contour's start, a lineto after one starts a new contour there, and a
+// lone moveto (or one closed straight away) is dropped as it ends. Call pd_contours_end after the last element.
 typedef struct PDContours PDContours;
 PDContours *pd_contours_new(void);
 void pd_contours_moveto(PDContours *contours, double x, double y);
@@ -39,13 +38,14 @@ CGMutablePathRef pd_contours_boolean(PDBooleanOp op, const PDContours *a, const 
 bool pd_contours_intersect(const PDContours *a, const PDContours *b);
 
 // Grows (delta > 0) or shrinks (delta < 0) the contours' boundary by delta,
-// treating every contour as a closed polygon. Returns a new CGPath, or NULL
-// for an unknown join.
+// treating every contour as a closed polygon and skipping those of fewer than
+// 3 points. Returns a new CGPath, or NULL for an unknown join.
 CGMutablePathRef pd_contours_offset(const PDContours *contours, double delta,
                                     CGLineJoin join, double miterLimit);
 
 // Reduces the contours' point count while keeping every remaining point
-// within epsilon of the original boundary. Returns a new CGPath.
+// within epsilon of the original boundary. Open contours keep their endpoints
+// and stay open. Returns a new CGPath.
 CGMutablePathRef pd_contours_simplify(const PDContours *contours, double epsilon);
 
 // The area the contours will fill under the nonzero rule: holes subtract, but

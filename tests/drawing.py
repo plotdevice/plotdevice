@@ -409,6 +409,23 @@ class DrawingTests(PlotDeviceTestCase):
         simplified = multi.simplify(1.0)
         self.assertEqual(len(simplified.contours), 2)
 
+        # open contours stay open with their ends in place, two-point lines included,
+        # and closed ones keep their starting corner
+        multi.moveto(0, 30)
+        multi.lineto(20, 30.2)
+        multi.lineto(40, 30)
+        multi.lineto(40, 50)
+        multi.moveto(0, 40)
+        multi.lineto(30, 50)
+        simplified = multi.simplify(1.0)
+        points = lambda c: [(el.x, el.y) for el in c if el.cmd != CLOSE]
+        closes = lambda c: [el.cmd for el in c].count(CLOSE)
+        tri, square, poly, line = simplified.contours
+        self.assertEqual([closes(c) for c in (tri, square, poly, line)], [1, 1, 0, 0])
+        self.assertEqual(points(square)[0], (30, 0))
+        self.assertEqual(points(poly), [(0, 30), (40, 30), (40, 50)])
+        self.assertEqual(points(line), [(0, 40), (30, 50)])
+
     def test_points_terminal_closed(self):
         # points()'s (and point()'s) final sample -- t=1.0 -- on a closed
         # path should deterministically land back at the contour's start,

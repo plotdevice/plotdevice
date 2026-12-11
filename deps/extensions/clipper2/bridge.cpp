@@ -2,14 +2,17 @@
 #include "clipper2/clipper.core.h"
 #include "clipper2/clipper.engine.h"
 #include "clipper2/clipper.h"
+#include <algorithm>
 #include <cmath>
+#include <iterator>
 
 using namespace Clipper2Lib;
 
 struct PDContours {
     PathsD paths;
-    bool open = false; // the last contour can still take points
-    PointD start;      // where the last contour began
+    std::vector<bool> closed; // whether each contour ended with a close
+    bool open = false;        // the last contour can still take points
+    PointD start;             // where the last contour began
 };
 
 static void
@@ -19,6 +22,7 @@ begin_contour(PDContours *contours)
     contours->paths.emplace_back();
     contours->paths.back().reserve(32);
     contours->paths.back().push_back(contours->start);
+    contours->closed.push_back(false);
     contours->open = true;
 }
 
@@ -26,7 +30,12 @@ static void
 end_contour(PDContours *contours)
 {
     if (!contours->open) return;
-    if (contours->paths.back().size() < 3) contours->paths.pop_back();
+    // a lone moveto, or one closed straight away, draws nothing
+    size_t least = contours->closed.back() ? 3 : 2;
+    if (contours->paths.back().size() < least) {
+        contours->paths.pop_back();
+        contours->closed.pop_back();
+    }
     contours->open = false;
 }
 
@@ -55,7 +64,10 @@ void
 pd_contours_close(PDContours *contours)
 {
     // a closed contour repeats its start
-    if (contours->open) contours->paths.back().push_back(contours->start);
+    if (contours->open) {
+        contours->paths.back().push_back(contours->start);
+        contours->closed.back() = true;
+    }
     end_contour(contours);
 }
 
@@ -72,14 +84,16 @@ pd_contours_free(PDContours *contours)
 }
 
 static CGMutablePathRef
-to_cgpath(const PathsD &paths)
+to_cgpath(const PathsD &paths, const std::vector<bool> *closed = nullptr)
 {
+    // contours are closed unless flagged otherwise
     CGMutablePathRef path = CGPathCreateMutable();
-    for (const PathD &contour : paths) {
+    for (size_t c = 0; c < paths.size(); c++) {
+        const PathD &contour = paths[c];
         CGPathMoveToPoint(path, NULL, contour[0].x, contour[0].y);
         for (size_t v = 1; v < contour.size(); v++)
             CGPathAddLineToPoint(path, NULL, contour[v].x, contour[v].y);
-        CGPathCloseSubpath(path);
+        if (!closed || (*closed)[c]) CGPathCloseSubpath(path);
     }
     return path;
 }
@@ -128,13 +142,24 @@ pd_contours_offset(const PDContours *contours, double delta, CGLineJoin join, do
         default:               return NULL;
     }
 
-    return to_cgpath(InflatePaths(contours->paths, delta, jt, EndType::Polygon, miterLimit));
+    // a contour of under 3 points has no area to grow or shrink
+    PathsD polygons;
+    std::copy_if(contours->paths.begin(), contours->paths.end(), std::back_inserter(polygons),
+                 [](const PathD &contour) { return contour.size() >= 3; });
+    return to_cgpath(InflatePaths(polygons, delta, jt, EndType::Polygon, miterLimit));
 }
 
 CGMutablePathRef
 pd_contours_simplify(const PDContours *contours, double epsilon)
 {
-    return to_cgpath(SimplifyPaths(contours->paths, epsilon, /*isClosedPath=*/true));
+    // open contours keep their ends, and closed ones drop their repeated start (clipper wraps around on its own)
+    PathsD simple;
+    for (size_t c = 0; c < contours->paths.size(); c++) {
+        PathD contour = contours->paths[c];
+        if (contours->closed[c]) contour.pop_back();
+        simple.push_back(SimplifyPath(contour, epsilon, contours->closed[c]));
+    }
+    return to_cgpath(simple, &contours->closed);
 }
 
 double
