@@ -187,7 +187,7 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
             if close:
                 # optionally close the path with a chord
                 self._pdpath.closepath()
-            self._fulcrum = Point(x+width/2, y+width/2)
+            self._fulcrum = Point(x+width/2, y+height/2)
     ellipse = oval
 
     def line(self, x1, y1, x2, y2, ccw=None):

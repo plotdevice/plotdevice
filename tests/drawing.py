@@ -118,6 +118,8 @@ class DrawingTests(PlotDeviceTestCase):
         self.assertEqual((box.x, box.y), (10, 20))
         spiky = star(50, 60, 5, 20, plot=False)
         self.assertEqual((spiky.x, spiky.y), (50, 60))
+        wedge = oval(10, 20, 40, 60, range=90, plot=False)
+        self.assertEqual((wedge.x, wedge.y), (30, 50)) # a partial oval's is its ellipse's center
         box.x, box.y = 15, 25
         self.assertEqual(tuple(box.bounds.origin), (15, 25))
 
