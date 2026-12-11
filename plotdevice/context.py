@@ -140,7 +140,8 @@ class Context(object):
         The canvas defaults to 512x512 pixels, but this can be changed by calling
         size() as the first drawing-related command in your script. In addition to
         the `width` and `height` args, you can provide an optional `unit`. Use one
-        of the constants: px, pica, inch, cm, or mm.
+        of the constants: px, pica, inch, cm, or mm. A single dimension makes the
+        canvas square.
 
         Setting the canvas unit affects all subsequent drawing commands too. For
         instance, the following will create a 1" x 1" square in the top-left corner
@@ -148,7 +149,9 @@ class Context(object):
             size(8.5, 11, inch)
             rect(0,0,1,1)
         """
-        if not (width is None or height is None):
+        if width is None or height is None:
+            width = height = height if width is None else width # map single dimensions to a square canvas
+        if width is not None:
             self.canvas.width = width
             self.canvas.height = height
         if unit is not None:

@@ -744,6 +744,13 @@ class CanvasTests(PlotDeviceTestCase):
         self.assertEqual(list(range(0, WIDTH)), list(range(0, 300)))
         self.assertEqual(list(range(0, HEIGHT)), list(range(0, 200)))
 
+        # a single dimension makes the canvas square
+        for args, kwargs in [((250,), {}), ((), dict(width=250)), ((), dict(height=250))]:
+            size(*args, **kwargs)
+            self.assertEqual((WIDTH, HEIGHT), (250, 250))
+        size(unit=px) # but no dimensions leaves the size alone
+        self.assertEqual((WIDTH, HEIGHT), (250, 250))
+
     def test_magicnumber_protocol(self):
         # exercise the dunder methods on MagicNumber that make it behave like a real float
         size(300, 200)
