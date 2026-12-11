@@ -398,7 +398,7 @@ PDPath_rect(PDPathObject *self, PyObject *const *args, Py_ssize_t nargs)
 static PyObject *
 PDPath_oval(PDPathObject *self, PyObject *const *args, Py_ssize_t nargs)
 {
-    // oval(x, y, w, h): ns's four unclosed quarters from -45°, within a few ulps of its points
+    // oval(x, y, w, h): ns's four quarters from -45°, within a few ulps of its points, then closed
     double v[4];
     if (parse_doubles(args, nargs, 4, 4, v) < 0) return NULL;
     double rx = v[2] / 2, ry = v[3] / 2, cx = v[0] + rx, cy = v[1] + ry;
@@ -409,6 +409,7 @@ PDPath_oval(PDPathObject *self, PyObject *const *args, Py_ssize_t nargs)
         pd_curveto(self, cx + rx * (ca - k * sa), cy + ry * (sa + k * ca), cx + rx * (cb + k * sb), cy + ry * (sb - k * cb), cx + rx * cb, cy + ry * sb);
         a = b;
     }
+    pd_closepath_ns(self);
     Py_RETURN_NONE;
 }
 

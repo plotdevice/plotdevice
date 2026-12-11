@@ -171,7 +171,7 @@ class DrawingTests(PlotDeviceTestCase):
         p.rect(20, 0, 10, 6); ns.appendBezierPathWithRect_(((20, 0), (10, 6)))
         p.lineto(25, 12); ns.lineToPoint_((25, 12))
         p.rect(40, 0, 10, 6, 2, 3); ns.appendBezierPathWithRoundedRect_xRadius_yRadius_(((40, 0), (10, 6)), 2, 3)
-        p.oval(60, 0, 10, 6); ns.appendBezierPathWithOvalInRect_(((60, 0), (10, 6)))
+        p.oval(60, 0, 10, 6); ns.appendBezierPathWithOvalInRect_(((60, 0), (10, 6))); ns.closePath() # ovals close, unlike ns's
         p.arc(80, 3, 5, 30, 250, True); ns.appendBezierPathWithArcWithCenter_radius_startAngle_endAngle_clockwise_((80, 3), 5, 30, 250, True)
         p.arcto(90, 10, 100, 0, 3); ns.appendBezierPathWithArcFromPoint_toPoint_radius_((90, 10), (100, 0), 3)
         assertElementsClose(p.elements(), elements(ns))
