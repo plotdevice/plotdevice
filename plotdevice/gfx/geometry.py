@@ -48,6 +48,16 @@ def _hull(matrix, x0, y0, w0, h0):
     ys = [b * cx + d * cy + ty for cx, cy in corners]
     return (min(xs), min(ys), max(xs) - min(xs), max(ys) - min(ys))
 
+def _finite(pt):
+    """Return `pt` as a Point, or raise an error if it has no usable coordinates"""
+    invalid = "Expected a finite point, not %r" % (pt,)
+    if pt is None:
+        raise DeviceError(invalid)
+    pt = Point(pt)
+    if not (math.isfinite(pt.x) and math.isfinite(pt.y)):
+        raise DeviceError(invalid)
+    return pt
+
 ### tuple-like objects for grid dimensions ###
 
 class Pair(object):
@@ -773,6 +783,10 @@ class Transform(object):
             wrongtype = "Can only transform Beziers"
             raise DeviceError(wrongtype)
         path._pdpath = path._pdpath.transformed(tuple(self.matrix))
+        if path._fulcrum:
+            path._fulcrum = self.apply(path._fulcrum)
+        if path._anchor:
+            path._anchor = self.apply(path._anchor)
         return path
 
     def transformBezierPath(self, path):

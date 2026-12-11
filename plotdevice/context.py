@@ -261,14 +261,19 @@ class Context(object):
         if self._path is not None:
             # if a bezier is being built in a `with` block, add curves to it, but
             # ignore kwargs since the parent bezier's styles apply to all lines drawn
+            starts = not len(self._path)
             matrix = p._screen_matrix
             if matrix == IDENTITY:
                 self._path._pdpath.add(p._pdpath)
             else:
                 a, b, c, d, tx, ty = matrix
                 dpx = p._grid.dpx # scale the matrix to canvas units rather than px
-                self._path._pdpath.add(p._pdpath, (a, b, c, d, tx / dpx, ty / dpx))
-            self._path._fulcrum = None
+                placed = (a, b, c, d, tx / dpx, ty / dpx)
+                self._path._pdpath.add(p._pdpath, placed)
+                if starts:
+                    p = Transform(placed).apply(p) # so its anchor moves with it
+            if starts:
+                self._path._anchor = p._anchor # placed like the shape that starts it
         elif draw:
             # if this is a one-off primitive, draw it depending on the kwargs & state
             p.draw()
@@ -574,8 +579,8 @@ class Context(object):
             to commands like scale() or rotate()
 
         By default these transformations are applied relative to the centermost point of the
-        object (based on its x/y/w/h). This is convenient since it prevents scaling and rotation
-        from changing the location of the object.
+        object (a path's `center`, which can be moved). This is convenient since it prevents
+        scaling and rotation from changing the location of the object.
 
         If you prefer to apply transformations relative to the canvas's upper-left corner, use:
             transform(CORNER)

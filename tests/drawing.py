@@ -119,9 +119,144 @@ class DrawingTests(PlotDeviceTestCase):
         spiky = star(50, 60, 5, 20, plot=False)
         self.assertEqual((spiky.x, spiky.y), (50, 60))
         wedge = oval(10, 20, 40, 60, range=90, plot=False)
-        self.assertEqual((wedge.x, wedge.y), (30, 50)) # a partial oval's is its ellipse's center
+        self.assertEqual((wedge.x, wedge.y), (10, 20)) # a partial oval's x & y are its corner, as for a full one
+        self.assertEqual(tuple(wedge.center), (30, 50)) # but it turns around its ellipse's center
+        shift = Transform()
+        shift.translate(30, 0)
+        moved = shift.apply(spiky)
+        self.assertEqual((moved.x, moved.y), (80, 60)) # a transform moves the fulcrum with the shape
+        self.assertEqual(tuple(moved.center), (80, 60))
         box.x, box.y = 15, 25
         self.assertEqual(tuple(box.bounds.origin), (15, 25))
+
+    def test_paths_anchor(self):
+        # x & y refer to where a path was made from, which its derived paths keep
+        size(300, 200)
+        xy = lambda p: (round(p.x, 6), round(p.y, 6))
+        self.assertEqual(xy(line(80, 10, 20, 50, plot=False)), (80, 10)) # a line's start
+        with bezier(80, 10, plot=False) as free:
+            lineto(20, 50)
+        self.assertEqual(xy(free), (80, 10)) # a path's first moveto
+        with bezier(plot=False) as shapes:
+            star(100, 100, 5, 40, 16)
+            rect(30, 40, 20, 20)
+        (bx, by), (bw, bh) = shapes.bounds
+        self.assertEqual(xy(shapes), (100, 100)) # where the shape that starts a block was drawn
+        self.assertEqual(tuple(shapes.center), (bx + bw / 2, by + bh / 2)) # though the block turns around its own middle
+        with bezier(plot=False) as moved:
+            translate(10, 20)
+            line(80, 10, 20, 50)
+        self.assertEqual(xy(moved), (90, 30)) # where that shape was drawn
+        self.assertEqual(xy(Bezier([(50, 10), (10, 30), (50, 50)])), (50, 10)) # a list's first point
+        self.assertEqual(xy(Bezier(line(80, 10, 20, 50, plot=False)._pdpath)), (20, 10)) # otherwise its bounds' corner
+
+        # text's paths are placed by the baseline origin and turn around the frame's center, as text is
+        font('Helvetica', 40)
+        live = text('Hello', 100, 120, plot=False)
+        frame = live.frame
+        for path in (live.path, textpath('Hello', 100, 120), text('Hello', 100, 120, outline=True, plot=False)):
+            self.assertEqual(xy(path), (100, 120))
+            self.assertEqual(tuple(path.center), tuple(frame.origin + frame.size / 2.0))
+
+        # derived paths keep their source's anchor
+        s = star(100, 100, 5, 30, 12, plot=False)
+        self.assertEqual(xy(s.union(rect(100, 100, 50, 50, plot=False))), (100, 100))
+        self.assertEqual(xy(s.contours[0]), (100, 100))
+        self.assertEqual(xy(line(80, 10, 20, 50, plot=False).trace(10)), (80, 10))
+
+        # re-anchoring changes what x & y refer to without moving the path
+        word = textpath('ox', 40, 150)
+        o = word.contours[0]
+        drawn = o._pdpath.elements()
+        o.anchor = o.bounds.origin
+        self.assertEqual(o._pdpath.elements(), drawn)
+        self.assertEqual(xy(o), tuple(round(v, 6) for v in o.bounds.origin))
+        o.x, o.y = 10, 20 # so a contour can be pulled out and placed by its own corner
+        self.assertEqual(tuple(round(v, 6) for v in o.bounds.origin), (10, 20))
+        for bad in (None, (float('nan'), 0), (0, float('inf')), 'corner'):
+            with self.assertRaises(DeviceError):
+                o.anchor = bad
+
+        # only what starts a path sets its anchor & fulcrum, and extend() copies a path's
+        added = Bezier()
+        added.moveto(10, 10)
+        added.lineto(50, 10)
+        added.star(100, 100, 5, 20, 8)
+        (bx, by), (bw, bh) = added.bounds
+        self.assertEqual(tuple(added.anchor), (10, 10))
+        self.assertEqual(tuple(added.center), (bx + bw / 2, by + bh / 2)) # not the star's center
+        copied = Bezier()
+        copied.extend(s)
+        self.assertEqual((tuple(copied.anchor), tuple(copied.center)), ((100, 100), (100, 100)))
+
+    def test_paths_center(self):
+        # setting a path's center moves the point CENTER-mode transforms turn around, not the path
+        size(300, 300)
+        drawn = lambda p: tuple(round(v, 6) for v in Transform(p._screen_matrix).apply(PDPath(p._pdpath)).bounds())
+        box = rect(80, 80, 40, 40, plot=False)
+        shape = box._pdpath.elements()
+        box.center = (0, 0)
+        self.assertEqual(box._pdpath.elements(), shape)
+        self.assertEqual((tuple(box.center), (box.x, box.y)), ((0, 0), (80, 80))) # apart from its anchor
+        box.rotate(180)
+        x, y, w, h = drawn(box)
+        self.assertEqual((x + w / 2, y + h / 2), (-100, -100)) # turned around the canvas origin
+
+        # a transformed path redraws around its new center, so the order of the two doesn't matter
+        turned = rect(80, 80, 40, 40, plot=False)
+        turned.rotate(30)
+        turned.center = (0, 0)
+        recentered = rect(80, 80, 40, 40, plot=False)
+        recentered.center = (0, 0)
+        recentered.rotate(30)
+        self.assertEqual(drawn(turned), drawn(recentered))
+        with transform(CORNER):
+            cornered = rect(80, 80, 40, 40, plot=False)
+        cornered.rotate(30)
+        before = drawn(cornered)
+        cornered.center = (0, 0)
+        self.assertEqual(drawn(cornered), before) # corner-mode transforms ignore the center
+
+        # a path with no anchor still reports its bounds' corner
+        loose = Bezier([(10, 10), (50, 10), (50, 50)])
+        loose.center = (0, 0)
+        self.assertEqual((loose.x, loose.y), (10, 10))
+
+        with self.assertRaises(DeviceError):
+            box.center = (float('nan'), 0)
+
+        # None goes back to the middle of the bounds
+        box.center = None
+        self.assertEqual(tuple(box.center), (100, 100))
+        spiky = star(100, 100, 5, 40, 16, plot=False)
+        (sx, sy), (sw, sh) = spiky.bounds
+        self.assertNotEqual(tuple(spiky.center), (sx + sw / 2, sy + sh / 2))
+        spiky.center = None
+        self.assertEqual(tuple(spiky.center), (sx + sw / 2, sy + sh / 2))
+
+        # a center given before the path is drawn stays where it was put, leaving the anchor to the shape
+        for made in (rect(80, 80, 40, 40, center=(1, 2), plot=False), star(100, 100, 5, 40, 16, center=(1, 2), plot=False),
+                     oval(10, 20, 40, 60, range=90, center=(1, 2), plot=False), bezier([(10, 10), (50, 10)], center=(1, 2), plot=False)):
+            self.assertEqual(tuple(made.center), (1, 2))
+        self.assertEqual((made.x, made.y), (10, 10))
+        with bezier(center=(1, 2), plot=False) as block:
+            moveto(10, 10)
+            lineto(50, 10)
+            arc(100, 100, 20)
+        self.assertEqual((tuple(block.center), (block.x, block.y)), ((1, 2), (10, 10)))
+        empty = Bezier()
+        empty.center = (1, 2)
+        empty.star(100, 100, 5, 40, 16)
+        self.assertEqual((tuple(empty.center), (empty.x, empty.y)), ((1, 2), (100, 100)))
+        self.assertEqual(tuple(plot(box, center=(1, 2)).center), (1, 2))
+        with self.assertRaises(DeviceError):
+            rect(80, 80, 40, 40, center=(float('nan'), 0), plot=False)
+
+        # derived paths keep their source's center, so they turn as it does
+        box = rect(80, 80, 40, 40, plot=False)
+        box.center = (0, 0)
+        self.assertEqual(tuple(box.trace(4).center), (0, 0))
+        self.assertEqual(tuple(box.union(box).center), (0, 0))
 
     def test_paths_closepath(self):
         # closepath() closes the current subpath, once, and does nothing without one

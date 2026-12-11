@@ -918,12 +918,14 @@ class Text(EffectsMixin, TransformMixin, FrameMixin, StyleMixin, Grob):
         path = Bezier(foundry.trace_text(self))
         path.inherit(self)
 
+        # flip the assembled path and slide it into the proper x/y position
+        path = self._flipped_transform.apply(path)
+
         # set its center-rotation fulcrum based on the blocks' bounds rect
         origin, size = self.frame
         path._fulcrum = origin + size/2.0
-
-        # flip the assembled path and slide it into the proper x/y position
-        return self._flipped_transform.apply(path)
+        path._anchor = Point(self.x, self.y) # the baseline origin, like the text's own x & y
+        return path
 
 
 class TextFragment(object):
@@ -1104,12 +1106,14 @@ class TextFragment(object):
         path = Bezier(foundry.trace_text(self._parent, (self.start, len(self))))
         path.inherit(self._parent)
 
+        # flip the assembled path and slide it into the proper x/y position
+        path = self._parent._flipped_transform.apply(path)
+
         # set its center-rotation fulcrum based on the blocks' bounds rect
         origin, size = self._parent.frame
         path._fulcrum = origin + size/2.0
-
-        # flip the assembled path and slide it into the proper x/y position
-        return self._parent._flipped_transform.apply(path)
+        path._anchor = Point(self._parent.x, self._parent.y)
+        return path
 
 class TextBlock(FrameMixin, Grob):
     """Defines a layout region for a Text object's typesetter.

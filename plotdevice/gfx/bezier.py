@@ -7,7 +7,7 @@ from plotdevice import DeviceError
 from .. import gfx
 from .atoms import PenMixin, TransformMixin, ColorMixin, EffectsMixin, Grob
 from .colors import Color, Gradient, Pattern
-from .geometry import CENTER, DEGREES, IDENTITY, Transform, Region, Point, _pivot, _hull
+from .geometry import CENTER, DEGREES, IDENTITY, Transform, Region, Point, _pivot, _hull, _finite
 from ..util import trim_zeroes, _copy_attr, _flatten, numlike
 from ..lib import pathmatics
 from ..lib._native import PDPath
@@ -43,12 +43,13 @@ FORTYFIVE = "fortyfive"
 
 class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
     """A Bezier provides a wrapper around a CGPath."""
-    stateAttrs = ('_pdpath', '_fulcrum')
-    opts = ('close', 'smooth')
+    stateAttrs = ('_pdpath', '_fulcrum', '_anchor')
+    opts = ('close', 'smooth', 'center')
 
     def __init__(self, path=None, **kwargs):
         super(Bezier, self).__init__(**kwargs)
-        self._fulcrum = None # centerpoint (set only for center-based primitives)
+        self._fulcrum = None # centerpoint (set by center-based primitives, unless it already been initialized)
+        self._anchor = None # what x & y refer to, defaulting to the bounds' origin
 
         # path arg might contain a list of point tuples, a bezier to copy, or a raw
         # nsbezier reference to use as the backing store. otherwise start with a
@@ -61,10 +62,11 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
                 self.extend(path)
             else:
                 p = pathmatics.findpath(path, 1.0 if kwargs.get('smooth') else 0.0)
-                self._pdpath = p._pdpath
+                self._pdpath, self._anchor = p._pdpath, p._anchor
         elif isinstance(path, Bezier):
             self._pdpath = PDPath(path._pdpath)
             self._fulcrum = _copy_attr(path._fulcrum)
+            self._anchor = _copy_attr(path._anchor)
         elif isinstance(path, NSBezierPath):
             self._pdpath = PDPath(path)
         elif isinstance(path, PDPath):
@@ -75,6 +77,10 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
 
         # decide what needs to be done at the end of the `with` context
         self._needs_closure = kwargs.get('close', False)
+
+        # set a custom origin for CENTER-mode transforms
+        if kwargs.get('center') is not None:
+            self.center = kwargs['center']
 
     def __enter__(self):
         self._rollback = {attr:getattr(_ctx,attr) for attr in ['_path','_transform','_transformmode']}
@@ -100,18 +106,21 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
         clone._strokecolor = _copy_attr(self._strokecolor)
         clone._grid, clone._penstyle = self._grid, self._penstyle
         clone._fulcrum, clone._transformmode = self._fulcrum, self._transformmode
+        clone._anchor = self._anchor
         clone._needs_closure = False
         return clone
 
     def _derive(self, pdpath):
         # this path with a new outline
         derived = self._clone(pdpath)
-        derived._fulcrum = self.center # or it would move to the new outline's middle
+        derived._anchor, derived._fulcrum = self.anchor, self.center # copied so they're not repositioned to the new outline's bounds
         return derived
 
     ### Path methods ###
 
     def moveto(self, x, y):
+        if not len(self._pdpath):
+            self._anchor = Point(x, y) # a path's first explicit point
         self._pdpath.moveto(x, y)
 
     def lineto(self, x, y):
@@ -161,6 +170,8 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
     ### Basic shapes (origin + size) ###
 
     def rect(self, x, y, width, height, radius=None):
+        if not len(self._pdpath):
+            self._anchor = Point(x, y)
         if radius is None:
             self._pdpath.rect(x, y, width, height)
         else:
@@ -172,6 +183,9 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
             self._pdpath.rect(x, y, width, height, *radius)
 
     def oval(self, x, y, width, height, rng=None, ccw=False, close=False):
+        starts = not len(self._pdpath)
+        if starts:
+            self._anchor = Point(x, y)
         # range = None:      draw a full ellipse
         # range = 180:       draws a semicircle
         # range = (90, 180): draws a quadrant in the lower left
@@ -196,10 +210,13 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
             if close:
                 # optionally close the path with a chord
                 self._pdpath.closepath()
-            self._fulcrum = Point(x+width/2, y+height/2)
+            if starts:
+                self._fulcrum = self._fulcrum or Point(x+width/2, y+height/2)
     ellipse = oval
 
     def line(self, x1, y1, x2, y2, ccw=None):
+        if not len(self._pdpath):
+            self._anchor = Point(x1, y1)
         if ccw in (True, False):
             self.moveto(x1,y1)
             self.arcto(x2,y2, ccw=ccw)
@@ -210,6 +227,7 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
     ### Radial shapes (center + radius) ###
 
     def poly(self, x, y, radius, sides=4, points=None):
+        starts = not len(self._pdpath)
         # if `points` is defined, draw a regularized star, otherwise draw
         # a regular polygon with the given number of `sides`.
         if points and points>4:
@@ -239,9 +257,11 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
         for pt in points[1:]:
             self._pdpath.lineto(*pt)
         self._pdpath.closepath()
-        self._fulcrum = Point(x,y)
+        if starts:
+            self._anchor, self._fulcrum = Point(x,y), self._fulcrum or Point(x,y)
 
     def arc(self, x, y, r, rng=None, ccw=False, close=False):
+        starts = not len(self._pdpath)
         if not rng:
             self.oval(x-r, y-r, 2*r, 2*r)
         else:
@@ -260,9 +280,11 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
             # optionally close the path pac-man-style
             self._pdpath.lineto(x, y)
             self._pdpath.closepath()
-        self._fulcrum = Point(x,y)
+        if starts:
+            self._anchor, self._fulcrum = Point(x,y), self._fulcrum or Point(x,y)
 
     def star(self, x, y, points=20, outer=100, inner=None):
+        starts = not len(self._pdpath)
         # if inner radius is unspecified, default to half-size
         if inner is None:
             inner = outer * 0.5
@@ -273,9 +295,11 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
           radius = inner if i % 2 else outer
           self._pdpath.lineto(x+radius*sin(angle), y+radius*cos(angle))
         self.closepath()
-        self._fulcrum = Point(x,y)
+        if starts:
+            self._anchor, self._fulcrum = Point(x,y), self._fulcrum or Point(x,y)
 
     def arrow(self, x, y, width=100, type=NORMAL):
+        starts = not len(self._pdpath)
         if type not in (NORMAL, FORTYFIVE):
             badtype = "available types for arrow() are NORMAL and FORTYFIVE"
             raise DeviceError(badtype)
@@ -305,7 +329,8 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
             self.lineto(x-width, y+width*head)
             self.lineto(x-width*(1-head), y)
             self.lineto(x, y)
-        self._fulcrum = Point(x,y)
+        if starts:
+            self._anchor, self._fulcrum = Point(x,y), self._fulcrum or Point(x,y)
 
     ### List methods ###
 
@@ -326,6 +351,7 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
         return len(self._pdpath)
 
     def extend(self, pathElements):
+        starts = not len(self._pdpath)
         for el in pathElements:
             if isinstance(el, (list, tuple)):
                 x, y = el
@@ -339,6 +365,8 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
             else:
                 wrongtype = "Don't know how to handle %s" % el
                 raise DeviceError(wrongtype)
+        if starts and isinstance(pathElements, Bezier):
+            self._anchor, self._fulcrum = pathElements._anchor, self._fulcrum or pathElements._fulcrum # inherit position/transform origins
 
     def append(self, el):
         if el.cmd == MOVETO:
@@ -350,7 +378,6 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
             self.curveto(c1.x, c1.y, c2.x, c2.y, el.x, el.y)
         elif el.cmd == CLOSE:
             self.closepath()
-        self._fulcrum = None
 
     @property
     def contours(self):
@@ -363,13 +390,16 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
         box = self._pdpath.bounds()
         return Region() if box is None else Region(*box) # an empty path has no bounds
 
-    @property
-    def center(self):
+    def _get_center(self):
+        """The point the path turns around in CENTER-mode transforms (set it to None for the middle of its bounds)"""
         if self._fulcrum:
             return Point(self._fulcrum)
         else:
             (x, y), (w, h) = self.bounds
             return Point(x+w/2, y+h/2)
+    def _set_center(self, pt):
+        self._fulcrum = None if pt is None else _finite(pt)
+    center = property(_get_center, _set_center)
 
     def contains(self, x, y):
         return self._pdpath.contains(x, y)
@@ -507,20 +537,26 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
         t.translate(-px, -py)
         self._pdpath = t.apply(self)._pdpath
         self._fulcrum = t.apply(self._fulcrum) if self._fulcrum else None
+        self._anchor = t.apply(self._anchor) if self._anchor else None
+
+    def _get_anchor(self):
+        """The point the path's x & y refer to"""
+        return Point(self._anchor or self.bounds.origin)
+    def _set_anchor(self, pt):
+        self._anchor = _finite(pt)
+    anchor = property(_get_anchor, _set_anchor)
 
     def _get_x(self):
-        return (self._fulcrum or self.bounds.origin).x
+        return self.anchor.x
     def _set_x(self, new_x):
-        if self._fulcrum:
-            new_x -= self._fulcrum.x - self.bounds.origin.x
+        new_x -= self.anchor.x - self.bounds.origin.x
         self.fit(x=new_x)
     x = property(_get_x, _set_x)
 
     def _get_y(self):
-        return (self._fulcrum or self.bounds.origin).y
+        return self.anchor.y
     def _set_y(self, new_y):
-        if self._fulcrum:
-            new_y -= self._fulcrum.y - self.bounds.origin.y
+        new_y -= self.anchor.y - self.bounds.origin.y
         self.fit(y=new_y)
     y = property(_get_y, _set_y)
 
