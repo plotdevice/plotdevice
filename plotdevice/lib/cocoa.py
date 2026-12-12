@@ -56,14 +56,14 @@ from AppKit import NSAlert, NSAlternateKeyMask, NSApp, NSAppearance, NSAppearanc
                    NSBitmapImageRep, NSBorderlessWindowMask, NSButton, NSCenterTextAlignment, NSChangeAutosaved, \
                    NSChangeCleared, NSChangeDone, NSChangeReadOtherContents, NSChangeRedone, NSChangeUndone, \
                    NSClipView, NSClosePathBezierPathElement, NSColor, NSColorSpace, NSCommandKeyMask, \
-                   NSCompositeCopy, NSCompositeSourceOver, NSContentsCellMask, NSCriticalAlertStyle, NSCursor, \
+                   NSCompositeCopy, NSCompositeSourceOver, NSContentsCellMask, NSControlKeyMask, NSCriticalAlertStyle, NSCursor, \
                    NSCurveToBezierPathElement, NSDeviceCMYKColorSpace, NSDeviceIndependentModifierFlagsMask, \
-                   NSDeviceRGBColorSpace, NSDocument, NSDocumentController, NSDragOperationCopy, NSEventTypeKeyDown, \
+                   NSDeviceRGBColorSpace, NSDocument, NSDocumentController, NSDownArrowFunctionKey, NSDragOperationCopy, NSEventTypeKeyDown, \
                    NSFindPboard, NSFixedPitchFontMask, NSFocusRingTypeExterior, NSFont, NSFontDescriptor, NSFontFaceAttribute, \
                    NSFontManager, NSForegroundColorAttributeName, NSGIFFileType, NSGraphicsContext, \
                    NSGraphiteControlTint, NSImage, NSImageCacheNever, NSImageCompressionFactor, \
                    NSImageInterpolationHigh, NSItalicFontMask, NSJPEGFileType, NSJustifiedTextAlignment, \
-                   NSKernAttributeName, NSKeyValueObservingOptionNew, NSLayoutConstraint, NSLayoutManager, \
+                   NSKernAttributeName, NSKeyValueObservingOptionNew, NSLayoutConstraint, NSLayoutManager, NSLeftArrowFunctionKey, \
                    NSLeftTextAlignment, NSLineBreakByWordWrapping, NSLineToBezierPathElement, NSLinkAttributeName, \
                    NSMenu, NSMenuDidAddItemNotification, NSMenuDidBeginTrackingNotification, NSMenuItem, \
                    NSMiniControlSize, NSMoveToBezierPathElement, NSMutableParagraphStyle, NSNib, \
@@ -71,14 +71,14 @@ from AppKit import NSAlert, NSAlternateKeyMask, NSApp, NSAppearance, NSAppearanc
                    NSPasteboardTypeTIFF, NSPasteboardURLReadingContentsConformToTypesKey, \
                    NSPasteboardURLReadingFileURLsOnlyKey, NSPDFImageRep, NSPNGFileType, \
                    NSPreferredScrollerStyleDidChangeNotification, NSPrintOperation, \
-                   NSRectFill, NSRectFillUsingOperation, NSResponder, NSRightTextAlignment, NSSavePanel, NSScreen, \
+                   NSRectFill, NSRectFillUsingOperation, NSResponder, NSRightArrowFunctionKey, NSRightTextAlignment, NSSavePanel, NSScreen, \
                    NSScrollElasticityAllowed, NSScrollElasticityNone, NSScrollViewDidEndLiveMagnifyNotification, \
-                   NSScrollViewWillStartLiveMagnifyNotification, NSShadow, NSSlider, NSSmallControlSize, \
+                   NSScrollViewWillStartLiveMagnifyNotification, NSShadow, NSShiftKeyMask, NSSlider, NSSmallControlSize, \
                    NSSplitView, NSStringPboardType, NSSwitch, NSTerminateLater, NSTerminateNow, NSTextContainer, \
                    NSTextField, NSTextFinder, NSTextStorage, NSTextView, NSTIFFFileType, NSToolbarItem, \
                    NSTrackingActiveInActiveApp, NSTrackingActiveInKeyWindow, NSTrackingArea, \
                    NSTrackingMouseEnteredAndExited, NSTrackingMouseMoved, NSUnboldFontMask, NSUnionRect, \
-                   NSUnitalicFontMask, NSView, NSViewBoundsDidChangeNotification, NSViewFrameDidChangeNotification, \
+                   NSUnitalicFontMask, NSUpArrowFunctionKey, NSView, NSViewBoundsDidChangeNotification, NSViewFrameDidChangeNotification, \
                    NSViewMinXMargin, NSViewWidthSizable, NSVisualEffectMaterialPopover, \
                    NSVisualEffectMaterialTitlebar, NSVisualEffectMaterialUnderWindowBackground, NSVisualEffectView, \
                    NSWindow, NSWindowBackingLocationVideoMemory, NSWindowController, \

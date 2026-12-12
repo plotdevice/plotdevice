@@ -22,6 +22,21 @@ def menu_index_of(menu, identifier):
             return i
     return -1
 
+# mapping from the tags in the nib's menu items to ace.js commandnames
+MENU_COMMANDS = [None, 'selectline', 'centerselection', 'splitIntoLines', 'addCursorAbove', 'addCursorBelow',
+                 'selectMoreAfter', 'selectMoreBefore', 'blockindent', 'blockoutdent', 'movelinesup',
+                 'movelinesdown', 'togglecomment', 'modifyNumberUp','modifyNumberDown']
+
+# key bindings that differ from the default mode (or None for no binding)
+MENU_SHORTCUTS = {
+    'sublime': {'addCursorAbove': 'ctrl-shift-up', 'addCursorBelow': 'ctrl-shift-down',
+                'selectMoreAfter': None, 'selectMoreBefore': None,
+                'movelinesup': 'ctrl-cmd-up', 'movelinesdown': 'ctrl-cmd-down',
+                'modifyNumberUp': 'alt-up', 'modifyNumberDown': 'alt-down'},
+    'vscode': {'splitIntoLines': None, 'selectMoreAfter': 'cmd-d'},
+    'emacs': {'modifyNumberUp': None, 'modifyNumberDown': None},
+}
+
 # prevent webkit's undo manager from interfering with ace's
 _no_undo = NSUndoManager.alloc().init()
 _no_undo.disableUndoRegistration()
@@ -311,11 +326,7 @@ class EditorView(NSView):
 
     @IBAction
     def editorAction_(self, sender):
-        # map the tags in the nib's menu items to ace.js commandnames
-        cmds = [None, 'selectline', 'centerselection', 'splitIntoLines', 'addCursorAbove', 'addCursorBelow',
-                      'selectMoreAfter', 'selectMoreBefore', 'blockindent', 'blockoutdent', 'movelinesup',
-                      'movelinesdown', 'togglecomment', 'modifyNumberUp','modifyNumberDown']
-        self.js('editor.exec', args(cmds[sender.tag()]))
+        self.js('editor.exec', args(MENU_COMMANDS[sender.tag()]))
 
     @IBAction
     def jumpToLine_(self, sender):
