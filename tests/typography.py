@@ -621,6 +621,35 @@ class TypographyTests(PlotDeviceTestCase):
         self.assertAlmostEqual((ty + top) / 2, turned.path.center.y, places=3)
         self.assertAlmostEqual(turned.path.center.y, line._fulcrum.y, places=3)
 
+    def test_text_center_can_be_set(self):
+        # a center that's been set keeps its place relative to x & y, and None goes back to the default
+        size(400, 300)
+        font('Helvetica', 'bold', 48)
+        t = text('twelve', 150, 150, plot=False)
+        default = t.center
+        t.center = t.baseline
+        t.x += 50
+        self.assertEqual(tuple(t.center), (200, 150))
+        self.assertEqual(tuple(t.copy().center), (200, 150))
+        for path in (t.path, t.lines[0].path):
+            self.assertEqual(tuple(path.center), (200, 150))
+
+        # a turn leaves that point where it is
+        t.rotate(90)
+        origin = Transform(t._screen_matrix).apply(Point(0, t._headroom))
+        self.assertEqual(tuple(round(v, 6) for v in origin), (200, 150))
+
+        t.center = None
+        self.assertAlmostEqual(t.center.x, default.x + 50, places=6)
+        self.assertAlmostEqual(t.center.y, default.y, places=6)
+        with self.assertRaises(DeviceError):
+            t.center = (float('nan'), 0)
+
+        # it can be given as the text is made, outlined or not
+        for made in (text('twelve', 150, 150, center=(150, 150), plot=False), textpath('twelve', 150, 150, center=(150, 150)),
+                     text('twelve', 150, 150, center=(150, 150), outline=True, plot=False), plot(t, center=(150, 150))):
+            self.assertEqual(tuple(made.center), (150, 150))
+
     def test_flowed_blocks_left_empty_use_the_texts_font(self):
         # blocks the text no longer reaches after a flow are measured with the Text's own font
         size(400, 300)

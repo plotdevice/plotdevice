@@ -10,7 +10,7 @@ from ..lib.cocoa import *
 
 from plotdevice import DeviceError
 from .typography import *
-from .geometry import Transform, Region, Size, Point, Pair, IDENTITY, _pivot, _hull
+from .geometry import Transform, Region, Size, Point, Pair, IDENTITY, _pivot, _hull, _finite
 from .colors import Color, Pattern
 from .bezier import Bezier
 from .atoms import TransformMixin, ColorMixin, EffectsMixin, StyleMixin, FrameMixin, Grob
@@ -73,7 +73,7 @@ class Text(EffectsMixin, TransformMixin, FrameMixin, StyleMixin, Grob):
     # from EffectsMixin:   alpha blend shadow
     # from FrameMixin:    x y width height
     # from StyleMixin:     stylesheet fill _parse_style()
-    stateAttrs = ('_nodes', '_paints')
+    stateAttrs = ('_nodes', '_paints', '_center')
     opts = ('str', 'xml', 'src')
 
     def __init__(self, *args, **kwargs):
@@ -105,6 +105,7 @@ class Text(EffectsMixin, TransformMixin, FrameMixin, StyleMixin, Grob):
         # maintain a lookup table of nodes within xml input
         self._nodes = {}
         self._paints = {} # each run's Color or Pattern, keyed by its PDColor
+        self._center = None # a custom CENTER-mode origin, stored as an offset from x & y
 
         # use the first positional arg if no xml/str/src kwarg was passed
         if not any(o in kwargs for o in self.opts) and len(args):
@@ -121,6 +122,10 @@ class Text(EffectsMixin, TransformMixin, FrameMixin, StyleMixin, Grob):
         self.append(**{k:v for k,v in kwargs.items() if k in self.opts})
         if not self._store.length():
             self._use_textkit()
+
+        # set a custom origin for CENTER-mode transforms
+        if kwargs.get('center') is not None:
+            self.center = kwargs['center']
 
     def __repr__(self):
         total = len(self.text)
@@ -744,6 +749,8 @@ class Text(EffectsMixin, TransformMixin, FrameMixin, StyleMixin, Grob):
     @property
     def _fulcrum(self):
         # the transform origin used in CENTER mode
+        if self._center is not None:
+            return self.baseline + self._center
         dpx = self._grid.dpx
         x, y = self.x * dpx, self.y * dpx
 
@@ -766,6 +773,13 @@ class Text(EffectsMixin, TransformMixin, FrameMixin, StyleMixin, Grob):
                     ys += [by, by + bh]
             x0, y0, x1, y1 = (min(xs), min(ys), max(xs), max(ys)) if xs else (0.0, 0.0, 0.0, 0.0)
         return Point((x0 + x1) / 2.0 / dpx, (y0 + y1) / 2.0 / dpx)
+
+    def _get_center(self):
+        """The origin point for CENTER-mode transforms (set it to None to use the middle text block)"""
+        return self._fulcrum
+    def _set_center(self, pt):
+        self._center = None if pt is None else _finite(pt) - self.baseline
+    center = property(_get_center, _set_center)
 
     @property
     def _screen_matrix(self):

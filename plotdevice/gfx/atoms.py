@@ -251,6 +251,7 @@ class TransformMixin(Grob):
     Adds the _transform and _transformmode attributes to the class."""
     ctxAttrs = ('_transform', '_transformmode',)
     sharedAttrs = ('_transformmode',)
+    opts = ('center',)
 
     def __init__(self, **kwargs):
         super(TransformMixin, self).__init__(**kwargs)

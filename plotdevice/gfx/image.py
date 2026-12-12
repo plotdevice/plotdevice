@@ -16,7 +16,7 @@ from plotdevice import DeviceError, free_threaded
 from ..util import _copy_attrs, autorelease
 from ..util.readers import get_http_session, last_modified
 from ..lib.io import MovieExportSession, ImageExportSession, HEVC, H264, PRORES
-from .geometry import Region, Size, Point, Transform, CENTER, IDENTITY, _pivot, _hull
+from .geometry import Region, Size, Point, Transform, CENTER, IDENTITY, _pivot, _hull, _finite
 from .atoms import TransformMixin, EffectsMixin, FrameMixin, Grob
 from .effects import Frob
 from .profiles import Output
@@ -30,7 +30,7 @@ __all__ = ("Image", 'HEVC', 'H264', 'PRORES')
 ### The bitmap/vector image-container (a.k.a. NSImage proxy) ###
 
 class Image(EffectsMixin, TransformMixin, FrameMixin, Grob):
-    stateAttrs = ('_nsImage', '_tiles')
+    stateAttrs = ('_nsImage', '_tiles', '_center')
     opts = ('data', 'src', 'image')
 
     def __init__(self, *args, **kwargs):
@@ -88,6 +88,7 @@ class Image(EffectsMixin, TransformMixin, FrameMixin, Grob):
             undefined = "Image requires either a source (path/url/Image) or image data"
             raise DeviceError(undefined)
         self._tiles = getattr(src, '_tiles', {}) # pattern tiles by matrix & ink, shared with images made from this one
+        self._center = getattr(src, '_center', None) # a custom CENTER-mode origin, stored as an offset from x & y
 
         # set the bounds (in phases)
         if isinstance(src, Image):
@@ -103,11 +104,15 @@ class Image(EffectsMixin, TransformMixin, FrameMixin, Grob):
                 if k in FrameMixin.opts:
                     setattr(self, k, v)
 
+        # set a custom origin for CENTER-mode transforms
+        if kwargs.get('center') is not None:
+            self.center = kwargs['center']
+
     def copy(self):
         # pull all state from the original object (rather than inheriting from _ctx)
         clone = Image.__new__(Image)
         clone._nsImage = self._nsImage # never edited in place
-        clone._tiles = self._tiles
+        clone._tiles, clone._center = self._tiles, self._center
         clone._frame = self._frame.copy()
         clone._transform = self._transform.copy()
         clone._effects = self._effects.copy()
@@ -269,6 +274,16 @@ class Image(EffectsMixin, TransformMixin, FrameMixin, Grob):
             factor = dim/src_dim
         return factor
 
+    def _get_center(self):
+        """The origin point for CENTER-mode transforms (set it to None to use the middle of the bounds rect)"""
+        if self._center is not None:
+            return Point(self.x, self.y) + self._center
+        (x, y), (w, h) = self.bounds
+        return Point(x + w / 2, y + h / 2)
+    def _set_center(self, pt):
+        self._center = None if pt is None else _finite(pt) - Point(self.x, self.y)
+    center = property(_get_center, _set_center)
+
     @property
     def _screen_matrix(self):
         """The matrix the image is drawn with.
@@ -285,8 +300,12 @@ class Image(EffectsMixin, TransformMixin, FrameMixin, Grob):
         matrix = tuple(self.transform.matrix)
         if self._transformmode == CENTER and matrix != IDENTITY:
             # apply the context's CTM at the image's center
-            w, h = self._to_px(self.size)
-            a, b, c, d, tx, ty = _pivot(matrix, w * factor / 2, h * factor / 2, dx, dy)
+            if self._center is None:
+                w, h = self._to_px(self.size)
+                cx, cy = w * factor / 2, h * factor / 2
+            else:
+                cx, cy = self._to_px(self._center)
+            a, b, c, d, tx, ty = _pivot(matrix, cx, cy, dx, dy)
         else:
             # in CORNER mode (or if untransformed) simply apply the CTM
             a, b, c, d, mx, my = matrix
@@ -414,12 +433,13 @@ class Snapshot(Image):
         super(Image, self).__init__(**kwargs)
         if isinstance(src, Snapshot):
             # inherit cached tiles as well as content
-            self._source, self._shadowed, self._tiles = src._source, src._shadowed, src._tiles
+            self._source, self._shadowed, self._tiles, self._center = src._source, src._shadowed, src._tiles, src._center
             for attr in ['x','y','width','height']:
                 setattr(self, attr, getattr(src, attr))
         else:
             self._source = src.commit() if hasattr(src, 'commit') else src # the canvas as it was plotted
             self._tiles = {} # CGColors containing pattern tiles (for using the snapshot as a fill/stroke/background)
+            self._center = None
 
             # check for nested grobs with shadows (which layer drawing doesn't automatically scale)
             nested, self._shadowed = list(self._source.grobs), False
@@ -438,7 +458,7 @@ class Snapshot(Image):
 
     def copy(self):
         clone = Snapshot.__new__(Snapshot)
-        clone._canvas, clone._source, clone._shadowed, clone._tiles = self._canvas, self._source, self._shadowed, self._tiles
+        clone._canvas, clone._source, clone._shadowed, clone._tiles, clone._center = self._canvas, self._source, self._shadowed, self._tiles, self._center
         clone._frame = self._frame.copy()
         clone._transform = self._transform.copy()
         clone._effects = self._effects.copy()

@@ -2,6 +2,7 @@
 import unittest
 from . import PlotDeviceTestCase, reference
 from plotdevice import *
+from plotdevice import DeviceError
 
 class GeometryTests(PlotDeviceTestCase):
     @reference('geometry/graphics_state7.png')
@@ -223,6 +224,30 @@ class GeometryTests(PlotDeviceTestCase):
         fill(0.2)
         skew(10.0)
         rect(20, 10, 40, 40)
+
+    def test_image_center_can_be_set(self):
+        # an image turns around the middle of its bounds until its center is set, which then moves with x & y
+        size(400, 300)
+        im = image('tests/_in/plaid.png', 40, 60, width=100, plot=False)
+        (x, y), (w, h) = im.bounds
+        self.assertEqual(tuple(im.center), (x + w / 2, y + h / 2))
+        im.center = (40, 60)
+        im.x += 10
+        for held in (im, im.copy(), Image(im)):
+            self.assertEqual(tuple(held.center), (50, 60))
+
+        # a turn leaves that point where it is
+        im.rotate(90)
+        self.assertEqual(tuple(round(v, 6) for v in im._screen_matrix[4:]), (50, 60))
+
+        im.center = None
+        self.assertEqual(tuple(im.center), (x + 10 + w / 2, y + h / 2))
+        with self.assertRaises(DeviceError):
+            im.center = (0, float('inf'))
+
+        # it can be given as the image is made
+        for made in (image('tests/_in/plaid.png', 40, 60, width=100, center=(40, 60), plot=False), plot(im, center=(40, 60))):
+            self.assertEqual(tuple(made.center), (40, 60))
 
     @reference('geometry/pop.png')
     def test_pop(self):

@@ -44,7 +44,7 @@ FORTYFIVE = "fortyfive"
 class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
     """A Bezier provides a wrapper around a CGPath."""
     stateAttrs = ('_pdpath', '_fulcrum', '_anchor')
-    opts = ('close', 'smooth', 'center')
+    opts = ('close', 'smooth')
 
     def __init__(self, path=None, **kwargs):
         super(Bezier, self).__init__(**kwargs)
