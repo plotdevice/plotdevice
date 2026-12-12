@@ -590,6 +590,37 @@ class TypographyTests(PlotDeviceTestCase):
         for width in (None, 100):
             self.assertEqual(bounds_px(cm, width), bounds_px(px, width))
 
+    def test_text_turns_around_the_middle_of_its_ascender_and_descender(self):
+        # without a height, the fulcrum sits midway between the first line's ascender and the last line's descender
+        size(400, 300)
+        font('Helvetica', 'bold', 72)
+        metrics = text('www', 20, 100, plot=False)._store.attribute_atIndex_effectiveRange_('NSFont', 0, None)[0]
+        ascender, descent = metrics.ascender(), -metrics.descender()
+        for leading in (0.8, 1.2, 2.0):
+            line, block = text('www', 20, 100, leading=leading, plot=False), text('www', 20, 100, leading=leading, plot=False)
+            block._use_textkit()
+            self.assertIsNone(line._engine) # one from each typesetter
+            for t in (line, block):
+                self.assertAlmostEqual(t._fulcrum.y, 100 + (descent - ascender) / 2, places=3)
+            self.assertAlmostEqual(line._fulcrum.x, block._fulcrum.x, places=3)
+
+        # the last line is the last one with glyphs on it
+        stacked = text('two\nlines', 20, 100, plot=False)
+        bottom = stacked.lines[-1].baseline.y + descent
+        self.assertAlmostEqual(stacked._fulcrum.y, (100 - ascender + bottom) / 2, places=3)
+        self.assertAlmostEqual(text('www\n', 20, 100, plot=False)._fulcrum.y, line._fulcrum.y, places=3)
+
+        # a height asked for is turned around its own middle
+        boxed = text('www', 20, 100, 300, 200, plot=False)
+        self.assertAlmostEqual(boxed._fulcrum.y, boxed.frame.y + 100, places=3)
+
+        # the drawn text and its path share the point
+        rotate(180)
+        turned = text('www', 20, 100, plot=False)
+        ty, top = turned._screen_matrix[5], 100 - turned._headroom
+        self.assertAlmostEqual((ty + top) / 2, turned.path.center.y, places=3)
+        self.assertAlmostEqual(turned.path.center.y, line._fulcrum.y, places=3)
+
     def test_flowed_blocks_left_empty_use_the_texts_font(self):
         # blocks the text no longer reaches after a flow are measured with the Text's own font
         size(400, 300)

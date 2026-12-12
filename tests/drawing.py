@@ -150,13 +150,12 @@ class DrawingTests(PlotDeviceTestCase):
         self.assertEqual(xy(Bezier([(50, 10), (10, 30), (50, 50)])), (50, 10)) # a list's first point
         self.assertEqual(xy(Bezier(line(80, 10, 20, 50, plot=False)._pdpath)), (20, 10)) # otherwise its bounds' corner
 
-        # text's paths are placed by the baseline origin and turn around the frame's center, as text is
+        # text's paths are placed by the baseline origin and turn around the text's fulcrum
         font('Helvetica', 40)
         live = text('Hello', 100, 120, plot=False)
-        frame = live.frame
         for path in (live.path, textpath('Hello', 100, 120), text('Hello', 100, 120, outline=True, plot=False)):
             self.assertEqual(xy(path), (100, 120))
-            self.assertEqual(tuple(path.center), tuple(frame.origin + frame.size / 2.0))
+            self.assertEqual(tuple(path.center), tuple(live._fulcrum))
 
         # derived paths keep their source's anchor
         s = star(100, 100, 5, 30, 12, plot=False)

@@ -63,7 +63,7 @@ _RTL = re.compile('[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff\U00010800-\U00010fff
 _ASCII = NSCharacterSet.characterSetWithRange_((0x20, 0x5f))
 
 # a CoreText-typeset line and its placement
-LineLayout = namedtuple('LineLayout', ['ctline', 'x', 'baseline', 'width', 'height', 'frame_x', 'frame_w', 'ascender', 'fonts'])
+LineLayout = namedtuple('LineLayout', ['ctline', 'x', 'baseline', 'width', 'height', 'frame_x', 'frame_w', 'ascender', 'descent', 'fonts'])
 
 # a font's line metrics and charset
 FontInfo = namedtuple('FontInfo', ['line_height', 'baseline', 'ascender', 'charset', 'covers_ascii', 'covered'])
@@ -299,7 +299,7 @@ class Text(EffectsMixin, TransformMixin, FrameMixin, StyleMixin, Grob):
 
         # check whether the text fits on a single line (omitting trailing spaces)
         ctline = CTLineCreateWithAttributedString(store)
-        full = CTLineGetTypographicBounds(ctline, None, None, None)[0]
+        full, _, descent, _ = CTLineGetTypographicBounds(ctline, None, None, None)
         visible = full - CTLineGetTrailingWhitespaceWidth(ctline)
         if width is not None:
             room = width * dpx - head - tail
@@ -350,7 +350,7 @@ class Text(EffectsMixin, TransformMixin, FrameMixin, StyleMixin, Grob):
             x = head + (width * dpx - head - tail - visible) * flush
             used = min(used, width * dpx - tail - x) # trailing spaces hang past
             frame_x, frame_w = 0.0, width * dpx
-        return LineLayout(ctline, x, line_height - below, used, line_height, frame_x, frame_w, first_ascender, fonts)
+        return LineLayout(ctline, x, line_height - below, used, line_height, frame_x, frame_w, first_ascender, descent, fonts)
 
     @staticmethod
     def _font_info(font):
@@ -742,6 +742,32 @@ class Text(EffectsMixin, TransformMixin, FrameMixin, StyleMixin, Grob):
         return xf
 
     @property
+    def _fulcrum(self):
+        # the transform origin used in CENTER mode
+        dpx = self._grid.dpx
+        x, y = self.x * dpx, self.y * dpx
+
+        # union the non-empty blocks' frames
+        if self._engine is None:
+            line = self._line
+            x0, y0 = x + line.frame_x, y - line.ascender
+            x1, y1 = x0 + line.frame_w, y + line.descent
+        else:
+            xs, ys = [], []
+            for block in self._blocks:
+                w, h = block._frame.size
+                fit = block._fit if not (w and h) else None
+                bw = w * dpx if w else fit.width
+                bh = h * dpx if h else block._depth
+                if bw > 0 and bh > 0:
+                    bx = (self.x + block._frame.origin.x) * dpx
+                    by = (self.y + block._frame.origin.y) * dpx - block._headroom
+                    xs += [bx, bx + bw]
+                    ys += [by, by + bh]
+            x0, y0, x1, y1 = (min(xs), min(ys), max(xs), max(ys)) if xs else (0.0, 0.0, 0.0, 0.0)
+        return Point((x0 + x1) / 2.0 / dpx, (y0 + y1) / 2.0 / dpx)
+
+    @property
     def _screen_matrix(self):
         """The matrix the text block is drawn with.
 
@@ -761,27 +787,9 @@ class Text(EffectsMixin, TransformMixin, FrameMixin, StyleMixin, Grob):
             a, b, c, d, mx, my = matrix
             return (a, b, c, d, mx + a * x + c * top, my + b * x + d * top)
 
-        # union the non-empty blocks' frames
-        if self._engine is None:
-            line = self._line
-            x0, y0 = x + line.frame_x, y - line.ascender
-            x1, y1 = x0 + line.frame_w, y0 + line.height
-        else:
-            xs, ys = [], []
-            for block in self._blocks:
-                w, h = block._frame.size
-                fit = block._fit if not (w and h) else None
-                bw = w * dpx if w else fit.width
-                bh = h * dpx if h else fit.height
-                if bw > 0 and bh > 0:
-                    bx = (self.x + block._frame.origin.x) * dpx
-                    by = (self.y + block._frame.origin.y) * dpx - block._headroom
-                    xs += [bx, bx + bw]
-                    ys += [by, by + bh]
-            x0, y0, x1, y1 = (min(xs), min(ys), max(xs), max(ys)) if xs else (0.0, 0.0, 0.0, 0.0)
-
-        # apply the CTM at the frame's center
-        return _pivot(matrix, (x0 + x1) / 2.0 - x, (y0 + y1) / 2.0 - top, x, top)
+        # apply the CTM at the fulcrum
+        cx, cy = self._fulcrum
+        return _pivot(matrix, cx * dpx - x, cy * dpx - top, x, top)
 
     @property
     def _screen_transform(self):
@@ -921,9 +929,8 @@ class Text(EffectsMixin, TransformMixin, FrameMixin, StyleMixin, Grob):
         # flip the assembled path and slide it into the proper x/y position
         path = self._flipped_transform.apply(path)
 
-        # set its center-rotation fulcrum based on the blocks' bounds rect
-        origin, size = self.frame
-        path._fulcrum = origin + size/2.0
+        # use the same CENTER-mode transform origin as the text
+        path._fulcrum = self._fulcrum
         path._anchor = Point(self.x, self.y) # the baseline origin, like the text's own x & y
         return path
 
@@ -1109,9 +1116,8 @@ class TextFragment(object):
         # flip the assembled path and slide it into the proper x/y position
         path = self._parent._flipped_transform.apply(path)
 
-        # set its center-rotation fulcrum based on the blocks' bounds rect
-        origin, size = self._parent.frame
-        path._fulcrum = origin + size/2.0
+        # use the same CENTER-mode transform origin as the text
+        path._fulcrum = self._parent._fulcrum
         path._anchor = Point(self._parent.x, self._parent.y)
         return path
 
@@ -1206,6 +1212,27 @@ class TextBlock(FrameMixin, Grob):
         size = self._parent._engine.usedRectForTextContainer_(self._block).size
         # add 1px of extra padding to the width (b/c believe it or not usedRectForTextContainer is buggy...)
         return Size(size.width + 1, size.height)
+
+    @property
+    def _depth(self):
+        # the px distance from the block's top to its last line's descender
+        parent, glyphs = self._parent, self._glyphs
+        if not glyphs.length:
+            return self._fit.height
+        engine = parent._engine
+        rect, line = engine.lineFragmentRectForGlyphAtIndex_effectiveRange_(glyphs.location + glyphs.length - 1, None)
+        baseline = rect.origin.y + engine.locationForGlyphAtIndex_(line.location).y
+        chars, _ = engine.characterRangeForGlyphRange_actualGlyphRange_(line, None)
+        descent, at, end = 0.0, chars.location, chars.location + chars.length
+        while at < end:
+            font, run = parent._store.attribute_atIndex_effectiveRange_('NSFont', at, None)
+            if font is not None:
+                descent = max(descent, -font.descender())
+            at = run.location + run.length
+
+        # textkit puts the leading above the first baseline, but the block's top is its ascender
+        lead = parent._headroom * parent._grid.dpx - self._headroom
+        return baseline + descent - lead
 
     @property
     def _shift(self):
