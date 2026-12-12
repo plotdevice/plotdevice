@@ -124,12 +124,18 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
         self._pdpath.moveto(x, y)
 
     def lineto(self, x, y):
+        if not len(self._pdpath):
+            self._anchor = Point(0, 0) # the implicit origin
         self._pdpath.lineto(x, y) # with an implicit 0,0 origin if the path doesn't have a prior moveto
 
     def curveto(self, x1, y1, x2, y2, x3, y3):
+        if not len(self._pdpath):
+            self._anchor = Point(0, 0) # the implicit origin
         self._pdpath.curveto(x1, y1, x2, y2, x3, y3)
 
     def arcto(self, x1, y1, x2=None, y2=None, radius=None, ccw=False):
+        if not len(self._pdpath):
+            self._anchor = Point(0, 0) # the implicit origin
         if x2 is not None and y2 is not None:
             # arc toward the x1,y1 control point then turn toward the x2,y2 dest point. round off the
             # triangle created between the current point, the control point, and the dest point with

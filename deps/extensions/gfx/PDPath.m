@@ -336,6 +336,7 @@ PDPath_curveto(PDPathObject *self, PyObject *const *args, Py_ssize_t nargs)
 {
     double v[6];
     if (parse_doubles(args, nargs, 6, 6, v) < 0) return NULL;
+    if (self->last == PD_EMPTY) pd_moveto(self, 0, 0); // an implicit origin, as lineto has
     pd_curveto(self, v[0], v[1], v[2], v[3], v[4], v[5]);
     Py_RETURN_NONE;
 }
@@ -459,10 +460,7 @@ PDPath_arcto(PDPathObject *self, PyObject *const *args, Py_ssize_t nargs)
     // made by ns in a scratch NSBezierPath that starts at the current point
     double v[5];
     if (parse_doubles(args, nargs, 5, 5, v) < 0) return NULL;
-    if (self->last == PD_EMPTY) {
-        PyErr_SetString(PyExc_ValueError, "No current point for arc");
-        return NULL;
-    }
+    if (self->last == PD_EMPTY) pd_moveto(self, 0, 0); // an implicit origin, as lineto has
     CGPoint cur = pd_current_point(self);
     NSBezierPath *ns = [[NSBezierPath alloc] init];
     [ns moveToPoint:NSMakePoint(cur.x, cur.y)];

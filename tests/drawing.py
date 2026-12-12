@@ -257,6 +257,33 @@ class DrawingTests(PlotDeviceTestCase):
         self.assertEqual(tuple(box.trace(4).center), (0, 0))
         self.assertEqual(tuple(box.union(box).center), (0, 0))
 
+    def test_paths_begun_without_a_moveto(self):
+        # a path whose first verb is a lineto, curveto, or arcto starts from the origin
+        straight = Bezier()
+        straight.lineto(90, 20)
+        self.assertEqual([(el.cmd, el.x, el.y) for el in straight], [(MOVETO, 0, 0), (LINETO, 90, 20)])
+        curved = Bezier()
+        curved.curveto(10, 40, 60, 40, 80, 10)
+        curved.lineto(100, 100)
+        self.assertEqual([(el.cmd, el.x, el.y) for el in curved], [(MOVETO, 0, 0), (CURVETO, 80, 10), (LINETO, 100, 100)])
+        self.assertEqual(len(curved), 3)
+        for arc_args in ((90, 20), (50, 0, 50, 50, 20)):
+            cornered, explicit = Bezier(), Bezier()
+            cornered.arcto(*arc_args)
+            explicit.moveto(0, 0)
+            explicit.arcto(*arc_args)
+            self.assertEqual(cornered._pdpath.elements(), explicit._pdpath.elements())
+
+        # and is anchored there, wherever its bounds reach
+        for verb, coords in (('lineto', (-50, 20)), ('curveto', (-10, 40, -60, 40, -80, 10)), ('arcto', (-90, 20)), ('arcto', (-50, 0, -50, 50, 20))):
+            implicit = Bezier()
+            getattr(implicit, verb)(*coords)
+            self.assertLess(implicit.bounds.x, 0)
+            self.assertEqual((implicit.x, implicit.y), (0, 0))
+            centered = Bezier(center=(1, 2))
+            getattr(centered, verb)(*coords)
+            self.assertEqual(tuple(centered.center), (1, 2)) # a center it was given stays put
+
     def test_paths_closepath(self):
         # closepath() closes the current subpath, once, and does nothing without one
         def triangle(x):
