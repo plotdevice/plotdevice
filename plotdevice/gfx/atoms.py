@@ -104,7 +104,10 @@ class Grob(object, metaclass=Bequest):
         if isinstance(mapping, dict):
             kwargs = mapping
         for attr, val in kwargs.items():
-            setattr(self, attr, val)
+            if not hasattr(self, attr):
+                badattr = "Unknown property '%s' for object of class %r" % (attr, self.__class__.__name__)
+                raise DeviceError(badattr)
+            setattr(self, attr, _copy_attr(val))
 
     @classmethod
     def validate(cls, kwargs):

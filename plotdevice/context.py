@@ -1557,16 +1557,15 @@ class Context:
         # make additional modifications on that instance
         grob = obj if kwargs.pop('live', False) else obj.copy()
 
+        # extract text()'s style args from kwargs so parse_frame() doesn't reject a font `width`
+        textstyle = Text._style_args(kwargs) if isinstance(grob, Text) else {}
+
         # move & resize the grob to the x/y (and possibly w/h) in its args or kwargs
         grob._place(parse_frame(coords, kwargs))
 
         # for any valid kwargs, assign the value to the attr of the same name
         grob.__class__.validate(kwargs)
-        for arg_key, arg_val in kwargs.items():
-            if not hasattr(grob, arg_key):
-                badattr = "Unknown property '%s' for object of class %r"%(arg_key, grob.__class__.__name__)
-                raise DeviceError(badattr)
-            setattr(grob, arg_key, _copy_attr(arg_val))
+        grob.update({**kwargs, **textstyle})
 
         grob.draw() # add to canvas
         return grob # return the newly-drawn copy (or `live` grob reference)

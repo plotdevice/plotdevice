@@ -178,6 +178,110 @@ class TypographyTests(PlotDeviceTestCase):
             self.assertGreater(t.bounds.w, 50)
         _ctx.canvas._getImageData('png') # typesets every run
 
+    def test_plot_text_style(self):
+        # plot() restyles a copy of a Text the way text() would have set it
+        size(300, 200)
+        font('Helvetica Neue', 18)
+        def box(t):
+            (x, y), (w, h) = t.bounds
+            return tuple(round(v, 4) for v in (x, y, w, h))
+        lorem = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit. ' * 2
+        styles = [dict(size=30), dict(font='Georgia'), dict(font=('Georgia', 12)), dict(weight='bold'), dict(align=RIGHT),
+                  dict(leading=2, indent=1.5), dict(tracking=80), dict(width='condensed'), dict(font='Georgia', size=12, align=CENTER)]
+        for frame in ('hello plot device', 20, 40), (lorem, 20, 40, 200), (lorem, 20, 40, 200, 80):
+            made = text(*frame, plot=False)
+            for style in styles:
+                self.assertEqual(box(plot(made, **style)), box(text(*frame, plot=False, **style)), style)
+            self.assertEqual(box(made), box(text(*frame, plot=False)))
+
+        # a number is the frame's width, where a string is the typeface's
+        made = text('hello plot device', 20, 40, plot=False)
+        self.assertEqual((plot(made, width=90).frame.w, plot(made, width=90).font().face), (90, 'HelveticaNeue'))
+        self.assertEqual(plot(made, width='condensed').font().face, 'HelveticaNeue-CondensedBold')
+        red = plot(made, fill='red')
+        self.assertEqual((tuple(red.fill.rgba), tuple(made.fill.rgba)), (tuple(Color('red').rgba), tuple(Color('black').rgba)))
+        self.assertEqual(red.font('Georgia').family, 'Georgia') # still a method
+        with self.assertRaises(DeviceError):
+            plot(made, bogus=1)
+
+        # only the attributes an arg affects are overwritten on runs with their own styling
+        def faces(t):
+            names, at, length = [], 0, t._store.length()
+            while at < length:
+                nsfont, run = t._store.attribute_atIndex_longestEffectiveRange_inRange_('NSFont', at, None, (0, length))
+                names.append(str(nsfont.fontName()))
+                at += run.length
+            return names
+        stylesheet('b', weight='bold', fill='blue')
+        stylesheet('i', italic=True)
+        mixed = text(20, 100, 260, xml='<b>bold</b> plain <i>ital</i>', plot=False)
+        each = ['HelveticaNeue-Bold', 'HelveticaNeue', 'HelveticaNeue-Italic']
+        for style, fonts, fills in (dict(fill='red'), each, 1), (dict(align=CENTER, leading=2), each, 2), (dict(tracking=80), each, 2), (dict(size=30), ['HelveticaNeue'], 2):
+            restyled = plot(mixed, **style)
+            self.assertEqual((faces(restyled), len(restyled._paints)), (fonts, fills), style)
+        self.assertEqual((faces(mixed), len(mixed._paints)), (each, 2))
+
+        # a page continued mid-paragraph keeps its first line flush
+        def first_indents(t):
+            graf, _ = t._store.attribute_atIndex_effectiveRange_('NSParagraphStyle', 0, None)
+            return graf.firstLineHeadIndent(), graf.headIndent()
+        for indent in 1.5, -1.5:
+            continued = text(lorem * 3, 20, 40, 200, 60, indent=indent, plot=False).overleaf()
+            first, rest = first_indents(plot(continued, leading=1.5))
+            self.assertEqual((first, first_indents(continued)), (rest, (rest, rest)))
+        _ctx.canvas._getImageData('png') # typesets every run
+
+        # update() restyles a Text in place the way plot() restyles its copy
+        made = text('hello plot device', 20, 40, plot=False)
+        made.update(size=30, width=90, alpha=.5)
+        self.assertEqual(box(made), box(text('hello plot device', 20, 40, 90, size=30, plot=False)))
+        self.assertEqual(made.alpha, .5)
+        made.update(dict(str='new words', width='condensed'))
+        self.assertEqual((made.text, made.font().face), ('new words', 'HelveticaNeue-CondensedBold'))
+        with self.assertRaises(DeviceError):
+            made.update(bogus=1)
+
+    def test_plot_text_content(self):
+        # plot() can set a copy of a Text with a new string, keeping the original's style & layout
+        size(400, 300)
+        font('Helvetica Neue', 18)
+        stylesheet('b', weight='bold', fill='blue')
+        def box(t):
+            (x, y), (w, h) = t.bounds
+            return tuple(round(v, 4) for v in (x, y, w, h))
+        lorem = 'Lorem ipsum dolor sit amet, consectetur adipiscing elit. '
+        contents = [dict(str='a short line'), dict(str=lorem * 2), dict(str='one\ntwo\n\nthree'), dict(xml='some <b>bold</b> words'), dict(str='')]
+        for frame, style in (((20, 40), {}), ((20, 40, 200), {}), ((20, 40, 200, 60), {}), ((150, 40), dict(align=CENTER, font='Georgia', fill='red'))):
+            for old in '', 'placeholder', lorem * 3:
+                label = text(old, *frame, plot=False, **style)
+                for content in contents:
+                    plotted, fresh = plot(label, **content), text(*frame, plot=False, **content, **style)
+                    self.assertEqual((plotted.text, box(plotted)), (fresh.text, box(fresh)), (frame, old, content))
+                    self.assertEqual(tuple(plotted.fill.rgba), tuple(fresh.fill.rgba))
+                self.assertEqual(label.text, old)
+        self.assertEqual(len(plot(label, xml='some <b>bold</b> words').select('b')), 1)
+        self.assertEqual(plot(label, xml='plain').select('b'), [])
+
+        # style args given with the new content apply to it
+        loud, fresh = plot(label, 20, 90, str='warning', size=30, fill='blue'), text('warning', 20, 90, plot=False, **dict(style, size=30, fill='blue'))
+        self.assertEqual((box(loud), tuple(loud.fill.rgba)), (box(fresh), tuple(fresh.fill.rgba)))
+
+        # flowed blocks stay where they were laid out
+        page = text(lorem, 20, 120, 110, 60, plot=False)
+        page.flow(3, layout=lambda col: setattr(col, 'x', col.idx * 120))
+        layout = lambda t: [(tuple(b.offset), tuple(b.size)) for b in t.blocks]
+        longer, shorter = plot(page, str=lorem * 5), plot(page, str='brief')
+        self.assertEqual((layout(longer), layout(shorter)), (layout(page), layout(page)))
+        self.assertEqual(len(page.blocks), 3)
+        self.assertTrue(all(b.text for b in longer.blocks) and longer.overleaf() is not None)
+        self.assertEqual([b.text for b in shorter.blocks], ['brief', '', ''])
+        self.assertEqual(layout(longer.overleaf()), layout(page))
+
+        # live=True resets the Text itself
+        self.assertIs(plot(label, live=True, str='changed'), label)
+        self.assertEqual(label.text, 'changed')
+        _ctx.canvas._getImageData('png') # typesets every run
+
     @reference('typography/typography-styles-inline.png')
     def test_typography_styles_inline(self):
         # tut/Typography (12)

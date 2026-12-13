@@ -120,8 +120,6 @@ class Text(EffectsMixin, TransformMixin, FrameMixin, StyleMixin, Grob):
 
         # fontify the str/xml/src arg and store it in the TextBlock
         self.append(**{k:v for k,v in kwargs.items() if k in self.opts})
-        if not self._store.length():
-            self._use_textkit()
 
         # set a custom origin for CENTER-mode transforms
         if kwargs.get('center') is not None:
@@ -248,14 +246,81 @@ class Text(EffectsMixin, TransformMixin, FrameMixin, StyleMixin, Grob):
             self._store.beginEditing()
             self._store.appendAttributedString_(attrib_txt)
             self._store.endEditing()
+        self._edited()
 
-            # switch to TextKit once it exceeds one line
-            if self._engine is None:
-                self._line = self._typeset_line()
-                if self._line is None:
-                    self._use_textkit()
-            else:
-                self._resized()
+    def update(self, mapping=None, **kwargs):
+        """Assign new values to one or more properties and re-typeset accordingly"""
+        if isinstance(mapping, dict):
+            kwargs = dict(mapping)
+        style = self._style_args(kwargs)
+        super().update(kwargs)
+        if not style:
+            return
+
+        content = {arg: style.pop(arg) for arg in self.opts if arg in style}
+        fill_given = 'fill' in self._parse_style(**style)
+        store = self._store
+
+        # don't outdent paragraphs broken across an overleaf()
+        outdented = lambda graf: graf.firstLineHeadIndent() < graf.headIndent()
+        continued = False
+        if store.length() and outdented(self._fontify({})['NSParagraphStyle']):
+            continued = not outdented(store.attribute_atIndex_effectiveRange_('NSParagraphStyle', 0, None)[0])
+        if style:
+            self._update_style(**style)
+
+        # if the text changed, typeset using the existing style and layout
+        if content:
+            store.beginEditing()
+            store.deleteCharactersInRange_((0, store.length()))
+            store.endEditing()
+            self._nodes, self._paints, self._fill_cache, self._line = {}, {}, None, None
+            self.append(**content)
+            return
+
+        # otherwise restyle every run, overwriting only the attributes the args affect
+        changed = set()
+        if fill_given:
+            changed.add('PDColor')
+            self._paints, self._fill_cache = {}, None
+        for arg in style:
+            if arg in self.layoutOpts:
+                changed.add('NSParagraphStyle')
+            elif arg == 'tracking':
+                changed.add('NSKern')
+            elif arg != 'fill':
+                changed.update(('NSFont', 'NSParagraphStyle', 'NSKern')) # apply type changes to the whole text in a single run
+        attrs = self._fontify({})
+        store.beginEditing()
+        for attr in changed:
+            store.addAttribute_value_range_(attr, attrs[attr], (0, store.length()))
+        store.endEditing()
+
+        # redo the flush-left first lines that append() sets up
+        if 'NSParagraphStyle' in changed:
+            Text._dedent(store, inherit=continued)
+            for m in re.finditer(r'\n\x08|\n\n+[^\n]', store.string()):
+                Text._dedent(store, m.end()-1)
+        self._edited()
+
+    @classmethod
+    def _style_args(cls, kwargs):
+        # extract text()'s content & style args, removing them from the kwargs dict
+        typeset = {}
+        for arg in list(kwargs):
+            frame_width = arg == 'width' and not isinstance(kwargs[arg], str) # refers to a font (not frame) width
+            if arg in cls.opts + StyleMixin.opts and not frame_width:
+                typeset[arg] = kwargs.pop(arg)
+        return typeset
+
+    def _edited(self):
+        # switch to TextKit if longer than a single line
+        if self._engine is None:
+            self._line = self._typeset_line()
+            if self._line is None:
+                self._use_textkit()
+        else:
+            self._resized()
 
     def _use_textkit(self):
         # set up TextKit for complex/multiline runs
