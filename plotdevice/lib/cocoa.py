@@ -61,7 +61,7 @@ from AppKit import NSAlert, NSAlternateKeyMask, NSApp, NSAppearance, NSAppearanc
                    NSDeviceRGBColorSpace, NSDocument, NSDocumentController, NSDownArrowFunctionKey, NSDragOperationCopy, NSEventTypeKeyDown, \
                    NSFindPboard, NSFixedPitchFontMask, NSFocusRingTypeExterior, NSFont, NSFontDescriptor, NSFontFaceAttribute, \
                    NSFontManager, NSForegroundColorAttributeName, NSGIFFileType, NSGraphicsContext, \
-                   NSGraphiteControlTint, NSImage, NSImageCacheNever, NSImageCompressionFactor, \
+                   NSGraphiteControlTint, NSHTMLTextDocumentType, NSImage, NSImageCacheNever, NSImageCompressionFactor, \
                    NSImageInterpolationHigh, NSItalicFontMask, NSJPEGFileType, NSJustifiedTextAlignment, \
                    NSKernAttributeName, NSKeyValueObservingOptionNew, NSLayoutConstraint, NSLayoutManager, NSLeftArrowFunctionKey, \
                    NSLeftTextAlignment, NSLineBreakByWordWrapping, NSLineToBezierPathElement, NSLinkAttributeName, \
@@ -71,7 +71,7 @@ from AppKit import NSAlert, NSAlternateKeyMask, NSApp, NSAppearance, NSAppearanc
                    NSPasteboardTypeTIFF, NSPasteboardURLReadingContentsConformToTypesKey, \
                    NSPasteboardURLReadingFileURLsOnlyKey, NSPDFImageRep, NSPNGFileType, \
                    NSPreferredScrollerStyleDidChangeNotification, NSPrintOperation, \
-                   NSRectFill, NSRectFillUsingOperation, NSResponder, NSRightArrowFunctionKey, NSRightTextAlignment, NSSavePanel, NSScreen, \
+                   NSRectFill, NSRectFillUsingOperation, NSResponder, NSRightArrowFunctionKey, NSRightTextAlignment, NSRTFTextDocumentType, NSSavePanel, NSScreen, \
                    NSScrollElasticityAllowed, NSScrollElasticityNone, NSScrollViewDidEndLiveMagnifyNotification, \
                    NSScrollViewWillStartLiveMagnifyNotification, NSShadow, NSShiftKeyMask, NSSlider, NSSmallControlSize, \
                    NSSplitView, NSStringPboardType, NSSwitch, NSTerminateLater, NSTerminateNow, NSTextContainer, \

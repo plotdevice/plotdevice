@@ -169,14 +169,25 @@ class Text(EffectsMixin, TransformMixin, FrameMixin, StyleMixin, Grob):
                 txt = normalize("NFC", txt)
                 txt_bytes = txt.encode('utf-8')
                 txt_opts = {'CharacterEncoding': NSUTF8StringEncoding}
-                txt, info, err = NSMutableAttributedString.alloc().initWithData_options_documentAttributes_error_(
+                parsed, info, err = NSMutableAttributedString.alloc().initWithData_options_documentAttributes_error_(
                     NSData.dataWithBytes_length_(txt_bytes, len(txt_bytes)), txt_opts, None, None
                 )
 
                 # if the data got unpacked into anything more interesting than plain text,
                 # preserve its styling. otherwise fall through and style the txt val
-                if re.search(r'(html|rtf)$', info.get('UTI')):
-                    attrib_txt = txt
+                if info['DocumentType'] in (NSHTMLTextDocumentType, NSRTFTextDocumentType):
+                    attrib_txt = parsed
+
+                    # apply the fill & paragraph attributes the typesetter draws with
+                    at = 0
+                    while at < parsed.length():
+                        attrs, run = parsed.attributesAtIndex_effectiveRange_(at, None)
+                        ours = self._fontify(dict(fill=Color(attrs['NSColor'])) if 'NSColor' in attrs else {})
+                        parsed.addAttribute_value_range_('PDColor', ours['PDColor'], run)
+                        parsed.addAttribute_value_range_('CTForegroundColorFromContext', True, run)
+                        if 'NSParagraphStyle' not in attrs:
+                            parsed.addAttribute_value_range_('NSParagraphStyle', ours['NSParagraphStyle'], run)
+                        at += run.length
 
         if txt is not None and not attrib_txt:
             # convert non-textual `str` args to strings

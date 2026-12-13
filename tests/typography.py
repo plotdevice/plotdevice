@@ -1,8 +1,10 @@
 # encoding: utf-8
+import tempfile
 import unittest
+from os.path import join
 from . import PlotDeviceTestCase, reference
 from plotdevice import *
-from plotdevice import DeviceError
+from plotdevice import DeviceError, _ctx
 
 class TypographyTests(PlotDeviceTestCase):
     @reference('typography/typography-basics.png')
@@ -142,6 +144,39 @@ class TypographyTests(PlotDeviceTestCase):
         for name in names:
             t.append(name, fill=name)
             t.append(' / ', weight='light')
+
+    def test_typography_src(self):
+        # a plain-text file takes the current style, while html & rtf files keep their own
+        size(300, 200)
+        font('Helvetica Neue', 18)
+        fill('green')
+        sources = {
+            'plain.txt': 'plain text file',
+            'page.html': '<html><body><p>some <b>bold</b> and <span style="color:#c00">red</span> html</p></body></html>',
+            'page.rtf': r'{\rtf1\ansi{\colortbl;\red0\green0\blue200;}some {\b bold} and {\cf1 blue} rtf}',
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            for name, markup in sources.items():
+                with open(join(folder, name), 'w') as f:
+                    f.write(markup)
+            plain = text(20, 40, src=join(folder, 'plain.txt'))
+            html = text(20, 80, src=join(folder, 'page.html'))
+            rtf = text(20, 160, 260, src=join(folder, 'page.rtf'))
+        self.assertEqual(plain.text, 'plain text file')
+        self.assertEqual((plain.font().family, plain.font().size), ('Helvetica Neue', 18))
+        self.assertEqual(html.text.strip(), 'some bold and red html')
+        self.assertEqual(rtf.text, 'some bold and blue rtf')
+
+        # unstyled runs use the current fill and colored ones keep theirs
+        rgb = lambda t: sorted(tuple(round(v, 2) for v in fill.rgba[:3]) for fill in t._paints.values())
+        green = tuple(round(v, 2) for v in Color('green').rgba[:3])
+        self.assertEqual(rgb(plain), [green])
+        self.assertEqual(rgb(html), sorted([green, (0.8, 0, 0)]))
+        (r, g, b), = [c for c in rgb(rtf) if c != green] # rtf's colors are calibrated rather than sRGB
+        self.assertTrue(b > 0.7 and max(r, g) < 0.2)
+        for t in plain, html, rtf:
+            self.assertGreater(t.bounds.w, 50)
+        _ctx.canvas._getImageData('png') # typesets every run
 
     @reference('typography/typography-styles-inline.png')
     def test_typography_styles_inline(self):
