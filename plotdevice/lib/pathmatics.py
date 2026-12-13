@@ -169,7 +169,7 @@ except ImportError:
 
 # Bezier - last updated for PlotDevice 1.8.3
 # Author: Tom De Smedt <tomdesmedt@trapdoor.be>
-# Manual: http://nodebox.net/code/index.php/Bezier
+# Manual: https://nodebox.net/code/Bezier
 # Copyright (c) 2007 by Tom De Smedt.
 # Refer to the "Use" section on http://nodebox.net/code
 # Thanks to Dr. Florimond De Smedt at the Free University of Brussels for the math routines.

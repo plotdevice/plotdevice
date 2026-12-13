@@ -350,7 +350,7 @@ with export('{2}-img.png') as img:
 
 Lineage
 -------
-PlotDevice was derived from [NodeBox](https://nodebox.net/code/index.php/Home)'s 1.9.7 release. Its current maintainer is
+PlotDevice was derived from [NodeBox](https://nodebox.net/code/Home)'s 1.9.7 release. Its current maintainer is
 [Christian Swinehart](mailto:drafting@samizdat.co).
 
 NodeBox is a BSD-licensed graphics environment written by [Frederik De Bleser](mailto:frederik@burocrazy.com).  

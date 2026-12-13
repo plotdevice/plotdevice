@@ -13,7 +13,7 @@
 """Quartz-powered vector machine
 
 Copyright ©2014–2026 Samizdat Drafting Co.
-A derivative of https://www.nodebox.net/code/index.php/Home by Frederik De Bleser & Tom De Smedt
+A derivative of https://www.nodebox.net/code/Home by Frederik De Bleser & Tom De Smedt
 
 All rights reserved.
 MIT Licensed (see README file for details)
