@@ -110,6 +110,21 @@ class GeometryTests(PlotDeviceTestCase):
         arc(dst, 4, fill='orange')
         arc(origin, 4, fill=.7)
 
+    def test_point_reflect_uses_the_geometry_unit(self):
+        # the angle is read in the canvas's unit, and is a half turn unless given
+        origin, src = Point(20, 30), Point(70, 10)
+        near = lambda pt: tuple(round(v, 6) for v in pt)
+        geometry(DEGREES)
+        flipped, quarter = near(origin.reflect(src)), near(origin.reflect(src, 1.0, 90))
+        self.assertEqual(flipped, (-30, 50))
+        self.assertEqual(flipped, near(origin.reflect(src, a=180)))
+        for unit, half, turn in ((RADIANS, pi, pi / 2), (PERCENT, .5, .25)):
+            geometry(unit)
+            self.assertEqual(near(origin.reflect(src)), flipped)
+            self.assertEqual(near(origin.reflect(src, a=half)), flipped)
+            self.assertEqual(near(origin.reflect(src, 1.0, turn)), quarter)
+            self.assertEqual(near(list(bezier([origin, src], plot=False))[0].reflect(src, a=turn)), quarter) # a Curve's is the same
+
     @reference('geometry/point-coordinates.png')
     def test_point_coordinates(self):
         # ref/Misc/types/Point

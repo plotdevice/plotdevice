@@ -151,7 +151,7 @@ class Point(Pair):
 
     def reflect(self, *args, **kwargs):
         d = kwargs.get('d', 1.0)
-        a = kwargs.get('a', 180)
+        a = kwargs.get('a')
         if isinstance(args[0], Point):
             (x,y), opts = args[0], args[1:]
         else:
@@ -160,6 +160,7 @@ class Point(Pair):
             d=opts[0]
         if opts[1:]:
             a=opts[1]
+        a = 180 if a is None else _ctx._angle(a, DEGREES) # default to a mirror-image unless an angle is provided
         return Point(pathmatics.reflect(self.x, self.y, x, y, d, a))
 
     def coordinates(self, distance, angle):
