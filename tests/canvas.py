@@ -738,6 +738,35 @@ class CanvasTests(PlotDeviceTestCase):
         ys = [it['y'] if isinstance(it, dict) else it.y for it in sorted_items]
         self.assertEqual(ys, [20, 50, 80])
 
+    def test_permutations_accept_collections(self):
+        scores = dict(carol=88, alice=95, bob=60)
+        self.assertEqual(ordered(scores.keys()), ['alice', 'bob', 'carol'])
+        self.assertEqual(ordered(scores.values()), [60, 88, 95])
+        self.assertEqual(ordered({3, 1, 2}), [1, 2, 3])
+        self.assertEqual(order(scores.values()), [2, 0, 1])
+        self.assertEqual(sorted(shuffled(scores.keys())), ['alice', 'bob', 'carol'])
+        self.assertEqual(sorted(shuffled({3, 1, 2})), [1, 2, 3])
+        for _ in range(20):
+            self.assertIn(choice(scores), scores)
+            self.assertIn(choice(scores.keys()), scores)
+            self.assertIn(choice(scores.values()), [88, 95, 60])
+            self.assertIn(choice(scores.items()), list(scores.items()))
+            self.assertIn(choice({3, 1, 2}), [1, 2, 3])
+            self.assertIn(choice({0: 'zero', 7: 'seven'}), [0, 7])
+
+    def test_permutations_reject_iterators(self):
+        for permute in (choice, ordered, shuffled, order):
+            with self.assertRaises(DeviceError):
+                permute(n for n in range(3))
+
+    def test_choice_from_sequence_matches_stdlib(self):
+        import random as stdlib
+        for seq in (list(range(50)), tuple('plotdevice'), 'plotdevice', range(50)):
+            stdlib.seed(67)
+            expected = [stdlib.choice(seq) for _ in range(10)]
+            stdlib.seed(67)
+            self.assertEqual([choice(seq) for _ in range(10)], expected)
+
     def test_dimension_range(self):
         # reproduces https://github.com/plotdevice/plotdevice/issues/67
         size(300, 200)

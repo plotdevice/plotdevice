@@ -8,9 +8,9 @@ import csv
 from contextlib import contextmanager
 from functools import cmp_to_key, reduce
 from collections import OrderedDict, defaultdict
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from os.path import abspath, dirname, exists, join, splitext
-from random import choice, shuffle
+from random import choice as _choice, shuffle
 
 from Foundation import NSAutoreleasePool
 from AppKit import NSBundle
@@ -96,8 +96,8 @@ def autotext(sourceFile):
 ### Permutation sugar ###
 
 def _as_sequence(seq):
-    if not hasattr(seq, '__getitem__'):
-        badtype = 'ordered, shuffled, and friends only work for strings, tuples and lists (not %s)' % type(seq)
+    if not hasattr(seq, '__getitem__') and not isinstance(seq, Collection):
+        badtype = 'choice, ordered, shuffled, and friends only work for strings, lists, and other sized collections (not %s)' % type(seq)
         raise DeviceError(badtype)
     return list(seq)
 
@@ -147,7 +147,7 @@ def order(seq, *names, **kwargs):
     return [it[1] for it in reordered]
 
 def ordered(seq, *names, **kwargs):
-    """Return a sorted copy of a list or tuple, optionally using a common item or
+    """Return a sorted copy of a string, list, or other collection, optionally using a common item or
     attr name of the elements within the sequence.
 
     If included, *names should be one or more strings indicating which `fields` of
@@ -166,10 +166,15 @@ def ordered(seq, *names, **kwargs):
     return _as_before(seq, sorted(lst, key=_key(lst, names), **kwargs))
 
 def shuffled(seq):
-    """Returns a random permutation of a list or tuple (without modifying the original)"""
+    """Returns a random permutation of a string, list, or other collection (without modifying the original)"""
     lst = _as_sequence(seq)
     shuffle(lst)
     return _as_before(seq, lst)
+
+def choice(seq):
+    """Returns a random item from a string, list, or other collection (or a random key from a dict)"""
+    indexable = hasattr(seq, '__getitem__') and not isinstance(seq, Mapping)
+    return _choice(seq if indexable else _as_sequence(seq))
 
 ### deepcopy helpers ###
 
