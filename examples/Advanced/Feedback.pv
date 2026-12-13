@@ -23,7 +23,7 @@ for i in range(10):
     # betacam-pointing-at-a-television feedback effect. You can play with
     # these parameters to get other effects.
     scale(0.98)
-    rotate(1)
+    rotate(-1)
 
     # Here's the tricky bit. We call the image() command but rather than
     # passing it the path to an image file, we use the contents of the

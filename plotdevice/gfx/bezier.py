@@ -161,7 +161,7 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
             dh = dw*(-1.0 if ccw else 1.0)
             t = Transform()
             t.translate(sx, sy)
-            t.rotate(-theta)
+            t._nsAffineTransform.rotateByDegrees_(theta) # always in degrees, regardless of geometry() setting
             t.scale(dw, dh)
             self.extend(Curve(cmd, pts) for cmd, pts in p.transformed(tuple(t.matrix)).elements()[1:]) # omit the initial moveto in the semicircle
 

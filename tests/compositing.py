@@ -89,7 +89,7 @@ class CompositingTests(PlotDeviceTestCase):
     @reference('compositing/clip-vector-image-rotate.png')
     def test_clip_image_vector_rotate(self):
         size(125, 125)
-        rotate(30)
+        rotate(-30)
         with clip(image('tests/_in/tiny-triangle.pdf', width=125, height=125)):
             image('tests/_in/plaid.png')
 
@@ -97,7 +97,7 @@ class CompositingTests(PlotDeviceTestCase):
     def test_clip_image_vector_transform(self):
         size(125, 125)
         scale(1.5)
-        rotate(20)
+        rotate(-20)
         with clip(image('tests/_in/tiny-triangle.pdf', width=83, height=83)):
             image('tests/_in/plaid.png')
 
@@ -116,7 +116,7 @@ class CompositingTests(PlotDeviceTestCase):
         size(125, 125)
         translate(20, 40)
         scale(1.3)
-        rotate(20)
+        rotate(-20)
         with clip(image('tests/_in/tiny-triangle.pdf', width=83, height=83), channel='outline'):
             image('tests/_in/plaid.png')
 

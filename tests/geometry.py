@@ -11,7 +11,7 @@ class GeometryTests(PlotDeviceTestCase):
         size(280, 80)
         rect(20, 20, 40, 40)
         with transform():
-            rotate(45)
+            rotate(-45)
             rect(120, 20, 40, 40)
         rect(220, 20, 40, 40)
 
@@ -29,7 +29,7 @@ class GeometryTests(PlotDeviceTestCase):
             a = origin.angle(pt)
             with transform(CORNER):
                 translate(origin.x, origin.y)
-                rotate(-a)
+                rotate(a)
                 arrow(30, 0, 10)
 
     @reference('geometry/math-coordinates.png')
@@ -57,7 +57,7 @@ class GeometryTests(PlotDeviceTestCase):
             a = curve.angle(curve.ctrl2)
             with transform(CORNER):
                 translate(curve.x, curve.y)
-                rotate(-a+90) # rotate by 90°
+                rotate(a-90) # rotate by 90°
                 line(0, 0, 35, 0)
 
     @reference('geometry/math-angles.png')
@@ -181,7 +181,7 @@ class GeometryTests(PlotDeviceTestCase):
         size(125, 125)
         r = Region(10, 20, 100, 50)
         xf = Transform()
-        xf.rotate(30)
+        xf.rotate(-30)
         xf.skew(10, 0)
         got, want = xf.apply(r), xf.apply(rect(r, plot=False)).bounds
         for a, b in zip((got.x, got.y, got.w, got.h), (want.x, want.y, want.w, want.h)):
@@ -193,7 +193,7 @@ class GeometryTests(PlotDeviceTestCase):
         size(125, 125)
         font(14), fill(0.2)
         
-        rotate(90)
+        rotate(-90)
         text("one", 30, 80)
         text("two", 45, 80)
         
@@ -205,7 +205,7 @@ class GeometryTests(PlotDeviceTestCase):
         # ref/Transform/commands/rotate()
         size(125, 125)
         fill(0.2)
-        rotate(-45)
+        rotate(45)
         rect(30, 30, 40, 40)
 
     @reference('geometry/scale.png')
@@ -224,6 +224,32 @@ class GeometryTests(PlotDeviceTestCase):
         fill(0.2)
         skew(10.0)
         rect(20, 10, 40, 40)
+
+    def test_rotate_turns_clockwise(self):
+        # positive angles turn clockwise, as they're measured, unless transform(ccw=True) asks for 1.0's direction
+        size(100, 100)
+        turned = lambda xf: tuple(round(v, 6) for v in xf.apply(Point(10, 0)))
+        self.assertEqual(turned(Transform().rotate(90)), (0, 10))
+        self.assertEqual(Point(0, 0).angle(Point(0, 10)), 90)
+        for unit in ({'degrees': 90}, {'radians': pi / 2}, {'percent': .25}):
+            self.assertEqual(turned(Transform().rotate(**unit)), (0, 10))
+        leaning = tuple(Transform().skew(20).matrix)
+
+        with transform(ccw=True):
+            self.assertEqual(turned(Transform().rotate(90)), (0, -10))
+            self.assertEqual(turned(Transform().rotate(radians=pi / 2)), (0, -10))
+            self.assertEqual(tuple(Transform().skew(20).matrix), leaning) # only rotation is reversed
+            box = rect(0, 0, 10, 10, plot=False).rotate(30)
+            rotate(30)
+            drawn = rect(0, 0, 10, 10, plot=False)
+        self.assertEqual(turned(Transform().rotate(90)), (0, 10)) # and only within the block
+        for made in (box, drawn):
+            self.assertEqual(tuple(made.transform.matrix), tuple(rect(0, 0, 10, 10, plot=False).rotate(-30).transform.matrix))
+
+        transform(ccw=True)
+        self.assertEqual(turned(Transform().rotate(90)), (0, -10))
+        transform(ccw=False)
+        self.assertEqual(turned(Transform().rotate(90)), (0, 10))
 
     def test_image_center_can_be_set(self):
         # an image turns around the middle of its bounds until its center is set, which then moves with x & y
@@ -255,11 +281,11 @@ class GeometryTests(PlotDeviceTestCase):
         size(125, 125)
         fill(0.2)
         fontsize(14)
-        rotate(90)
+        rotate(-90)
         text("one", 40, 80)
         
         with transform():
-            rotate(-90)
+            rotate(90)
             text("two", 40, 40)
         
         text("three", 50, 80)
@@ -279,11 +305,11 @@ class GeometryTests(PlotDeviceTestCase):
         size(125, 125)
         fill(0.2)
         fontsize(14)
-        rotate(90)
+        rotate(-90)
         text("one", 40, 80)
         
         push()
-        rotate(-90)
+        rotate(90)
         text("two", 40, 40)
         pop()
         

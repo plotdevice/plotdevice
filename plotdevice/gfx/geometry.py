@@ -689,11 +689,13 @@ class Transform(object):
         if 'percent' in units:
             degrees, radians = 0, tau*units['percent']
 
+        # positive angles run clockwise unless transform(ccw=True) flipped the polarity
+        turn = -1 if _ctx._ccw else 1
         xf = Transform()
         if degrees:
-            xf._nsAffineTransform.rotateByDegrees_(-degrees)
+            xf._nsAffineTransform.rotateByDegrees_(turn * degrees)
         else:
-            xf._nsAffineTransform.rotateByRadians_(-radians)
+            xf._nsAffineTransform.rotateByRadians_(turn * radians)
         if opt.get('rollback'):
             xf._rollback = {"_transform":self.copy()}
         self.prepend(xf)

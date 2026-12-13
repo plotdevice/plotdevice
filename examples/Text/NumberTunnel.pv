@@ -25,7 +25,7 @@ for i in range(60):
     scale(random(1.0,1.2))
 
     # Rotate by a random value, from 0 to 10 degrees.
-    rotate(random(10))
+    rotate(-random(10))
 
     # Use the loop counter as a text string. The loop will
     # go from 0 to 99. Try changing this in a fixed string

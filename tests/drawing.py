@@ -106,7 +106,7 @@ class DrawingTests(PlotDeviceTestCase):
         transform(CENTER)
         with bezier(plot=False) as path:
             with transform():
-                rotate(30)
+                rotate(-30)
                 rect(2, 3, 4, 2)
         self.assertAlmostEqual(path.center.x, 4)
         self.assertAlmostEqual(path.center.y, 4)
@@ -283,6 +283,22 @@ class DrawingTests(PlotDeviceTestCase):
             centered = Bezier(center=(1, 2))
             getattr(centered, verb)(*coords)
             self.assertEqual(tuple(centered.center), (1, 2)) # a center it was given stays put
+
+    def test_arcto_ignores_the_angle_settings(self):
+        # a semicircle is the same shape whatever unit and direction the script's angles use
+        def semicircle():
+            path = Bezier()
+            path.moveto(20, 20)
+            path.arcto(80, 60)
+            return path._pdpath.elements()
+        expected = semicircle()
+        self.assertEqual(tuple(round(v, 6) for v in expected[-1][1][-1]), (80, 60))
+        for unit in (RADIANS, PERCENT):
+            geometry(unit)
+            self.assertEqual(semicircle(), expected)
+        geometry(DEGREES)
+        with transform(ccw=True):
+            self.assertEqual(semicircle(), expected)
 
     def test_paths_closepath(self):
         # closepath() closes the current subpath, once, and does nothing without one
@@ -534,9 +550,9 @@ class DrawingTests(PlotDeviceTestCase):
         with transform():
             translate(10, 5)
             box = rect(20, 20, 50, 30, fill='red', stroke='green', plot=False)
-        box.rotate(30)
+        box.rotate(-30)
         fill('blue')
-        rotate(45)
+        rotate(-45)
         traced = box.trace(4)
         self.assertEqual((traced.fill, traced.stroke), (box.stroke, None)) # painted as the stroke was
         for derived in (box.inset(0), box.simplify(), box.union(box), box.contours[0]):
@@ -1137,15 +1153,15 @@ class DrawingTests(PlotDeviceTestCase):
         # the methods chain, match making the tile under that transform, and leave earlier fills as they were
         with transform():
             translate(7, 3)
-            rotate(30)
+            rotate(-30)
             scale(.5)
             with pattern(32, 32) as turned:
                 motif()
-        moved = tile.copy().translate(7, 3).rotate(30).scale(.5)
+        moved = tile.copy().translate(7, 3).rotate(-30).scale(.5)
         self.assertEqual(drawn(moved), drawn(turned))
         self.assertIs(moved.skew(5), moved)
         before = drawn(tile)
-        tile.rotate(45)
+        tile.rotate(-45)
         self.assertEqual(rendered(), before)
         tile.transform = Transform()
         self.assertEqual(drawn(tile), before)

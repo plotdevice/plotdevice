@@ -25,7 +25,7 @@ GridUnits = namedtuple('GridUnits', ['unit', 'dpx', 'to_px', 'from_px'])
 
 ### NSGraphicsContext wrapper (whose methods are the business-end of the user-facing API) ###
 class Context(object):
-    _state_vars = '_output', '_colormode', '_colorrange', '_colorspace', '_fillcolor', '_strokecolor', '_penstyle', '_font', '_effects', '_path', '_autoclosepath', '_grid', '_transform', '_transformmode', '_thetamode', '_transformstack', '_params', '_vars'
+    _state_vars = '_output', '_colormode', '_colorrange', '_colorspace', '_fillcolor', '_strokecolor', '_penstyle', '_font', '_effects', '_path', '_autoclosepath', '_grid', '_transform', '_transformmode', '_ccw', '_thetamode', '_transformstack', '_params', '_vars'
 
     def __init__(self, canvas=None, ns=None):
         """Initializes the context.
@@ -90,6 +90,7 @@ class Context(object):
         # transformation state
         self._transform = Transform()
         self._transformmode = CENTER
+        self._ccw = False # whether rotate() runs counterclockwise (as it did in 1.0 & NodeBox)
         self._thetamode = DEGREES
 
         # compositing effects (blend, alpha, and shadow)
@@ -568,7 +569,7 @@ class Context(object):
         except IndexError as e:
             raise DeviceError("pop: too many pops!")
 
-    def transform(self, mode=None, matrix=None):
+    def transform(self, mode=None, matrix=None, *, ccw=None):
         """Change the transform mode or begin a `with`-statement-scoped set of transformations
 
         Transformation Modes
@@ -605,6 +606,12 @@ class Context(object):
         When used as part of a `with` statement, the transform() command will ensure the
         mode and transformations applied during the indented code-block are reverted to their
         previous state once the block completes.
+
+        Rotation Direction
+
+        Positive angles passed to rotate() turn clockwise. Scripts written for PlotDevice 1.0,
+        where they turned the other way, can restore that behavior with:
+            transform(ccw=True)
         """
         if matrix is None and isinstance(mode, (list, tuple, NSAffineTransformStruct)):
             mode, matrix = None, mode
@@ -614,10 +621,14 @@ class Context(object):
             raise DeviceError(badmode)
 
         rollback = {"_transformmode":self._transformmode,
-                    "_transform":self._transform.copy()}
+                    "_transform":self._transform.copy(),
+                    "_ccw":self._ccw}
 
         if mode:
             self._transformmode = mode
+
+        if ccw is not None:
+            self._ccw = bool(ccw)
 
         if matrix:
             self._transform = Transform(matrix)
@@ -659,7 +670,8 @@ class Context(object):
         """Rotate subsequent drawing operations
 
         Positional arg:
-          `theta` is an angle in the canvas's current geometry() unit (degress by default)
+          `theta` is an angle in the canvas's current geometry() unit (degress by default).
+          Positive angles turn clockwise, or counterclockwise after transform(ccw=True)
 
         Keyword args:
           the angle can be specified units other than the geometry-default by using a

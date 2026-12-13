@@ -38,7 +38,7 @@ for i in range(100):
         fill(choice((white,black,red)))
 
         # Rotate in increments of 45 degrees.
-        rotate(random(5)*45)
+        rotate(-random(5)*45)
 
         # draw some randomly-selected characters
         someText = rand_txt()

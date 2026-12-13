@@ -530,10 +530,10 @@ class ColorTests(PlotDeviceTestCase):
             rect(0, 0, 80, 80, fill=paint)
             export(join(self.tmp, 'tiled.png'), zoom=2)
             return _image(join(self.tmp, 'tiled.png'))[1:]
-        data, row, px = exported(Pattern(tile('solid.png', 'teal')).rotate(20))
+        data, row, px = exported(Pattern(tile('solid.png', 'teal')).rotate(-20))
         interior = {data[y * row + x * px:y * row + x * px + px] for y in range(8, 152) for x in range(8, 152)}
         self.assertEqual(len(interior), 1)
-        data, row, px = exported(Pattern(tile('solid.png', 'teal'), width=.25).rotate(20)) # shrunk 1/32 before tiling
+        data, row, px = exported(Pattern(tile('solid.png', 'teal'), width=.25).rotate(-20)) # shrunk 1/32 before tiling
         shrunk = {data[y * row + x * px:y * row + x * px + px] for y in range(8, 152) for x in range(8, 152)}
         self.assertEqual(shrunk, interior)
         data, row, px = exported(Pattern(tile('halves.png', .25, .75)))

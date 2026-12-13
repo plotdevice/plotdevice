@@ -60,7 +60,7 @@ class Blob:
             # Rotate the blob. You won't see this when drawing the first oval,
             # since it's round, but it affects x and y coordinates, so the
             # eye will point in the right direction
-            rotate(-self.angle)
+            rotate(self.angle)
 
             # Draw the body
             fill(1,0,0)
@@ -124,7 +124,7 @@ def draw():
     translate(WIDTH/2, HEIGHT/2)
     # The rotation amount and speed is linked to the current FRAME. The farther in the game,
     # the faster and bigger the rotation gets
-    rotate(sin(FRAME/140.0)*FRAME/20.0)
+    rotate(-sin(FRAME/140.0)*FRAME/20.0)
     # The speed of the saling is also linked to the current FRAME.
     scale(0.6 + abs(sin(FRAME/200.0)*0.4))
     # Move the canvas back. The rotation is now applied.

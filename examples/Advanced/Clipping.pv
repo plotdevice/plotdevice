@@ -16,7 +16,7 @@ size(300,300)
 # So we'll generate its Bezier inside a `with rotate' block.
 
 # Rotate the arrow to let it point down.
-with rotate(-90):
+with rotate(90):
     # The last parameter instructs the command to return the arrow shape
     # as a Bezier object rather than drawing it to the canvas.
     p = arrow(250, 100, 200, plot=False)
@@ -34,7 +34,7 @@ with clip(p):
     for i in range(400):
         fill(random(), random(), 0, random())
         s = random(30, 120)
-        with rotate(random(45, 135)):
+        with rotate(-random(45, 135)):
             rect(x+random(w)-s/2, y+random(h), s, 1)
 
 # ---- Clipping with Text ---- #

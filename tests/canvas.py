@@ -136,7 +136,7 @@ class FrameTests(PlotDeviceTestCase):
         frame = _ctx.canvas.commit()
         expected = _png(frame)
         p.lineto(90, 90)
-        p.rotate(30)
+        p.rotate(-30)
         p.fill.alpha = .2
         p.alpha = .5
         t.append(' and edited')
@@ -148,7 +148,7 @@ class FrameTests(PlotDeviceTestCase):
         size(60, 60)
         img = image('tests/_in/macpaint-tile.png', 10, 10, width=40)
         img.alpha = .3
-        img.rotate(30)
+        img.rotate(-30)
         frame = _ctx.canvas.commit()
         self.assertIsNot(frame.grobs[0], img)
         clear()
@@ -160,7 +160,7 @@ class FrameTests(PlotDeviceTestCase):
         size(60, 60)
         img = image('tests/_in/macpaint-tile.png', 10, 10, plot=False)
         img.alpha = .3
-        rotate(30)
+        rotate(-30)
         alpha(.8)
         plotted = plot(img)
         self.assertEqual(plotted.alpha, .3)
@@ -264,7 +264,7 @@ class FrameTests(PlotDeviceTestCase):
         clear(all)
         size(400, 300)
         for i in range(12):
-            with rotate(i * 7):
+            with rotate(-i * 7):
                 plot(snapshot, 20 + (i % 4) * 90, 20 + (i // 4) * 90, width=40 + i * 3)
         pdf = bytes(_ctx.canvas.commit()._getImageData('pdf'))
         self.assertEqual(len(re.findall(rb'/Subtype\s*/Form', pdf)), 1)
@@ -305,7 +305,7 @@ class FrameTests(PlotDeviceTestCase):
         background('white')
         plot(snapshot, 10, 10, width=150)
         plot(snapshot, 10, 100, width=50)
-        with transform(CENTER), rotate(30):
+        with transform(CENTER), rotate(-30):
             plot(snapshot, 120, 70, width=60)
         frame = _ctx.canvas.commit()
         bitmap = _pixels(frame._render_to_cgimage(1.0, 2.0))
@@ -457,7 +457,7 @@ class RendererTests(PlotDeviceTestCase):
                 for x in range(0, 400, 20):
                     rect(x, 0, 10, 300, fill='green')
         rect(170, 200, 20, 20, fill='blue', shadow=Shadow('black', blur=4, offset=(25, 0)))
-        with transform(CENTER), rotate(60):
+        with transform(CENTER), rotate(-60):
             text('rotated text', 120, 280, font='Avenir', size=30)
         oval(20, 250, 30, 30, fill=(0, 0, 0, .8), blend='destinationin')
         rect(20, 150, 30, 30, fill='orange')
@@ -507,7 +507,7 @@ class RendererTests(PlotDeviceTestCase):
         background('white')
         text('Zapfino', 40, 120, font='Zapfino', size=40, fill='purple', alpha=.6)
         text('ƒjord', 300, 120, font='Avenir', size=48, italic=True, shadow=Shadow('black', blur=5, offset=8))
-        with transform(CENTER), rotate(30), shadow('red', blur=8, offset=(10, -5)):
+        with transform(CENTER), rotate(-30), shadow('red', blur=8, offset=(10, -5)):
             rect(100, 250, 120, 60, fill='orange')
             image('tests/_in/plaid.png', 250, 240, width=80)
         with alpha(.5), blend('multiply'):
@@ -586,7 +586,7 @@ class RendererTests(PlotDeviceTestCase):
         with clip(rect(40, 170, 150, 110, plot=False)):
             oval(60, 180, 100, 80, fill='plum', shadow=Shadow('black', blur=50, offset=30))
         text('Shadowed', 220, 285, font='Avenir', size=30, shadow=Shadow('purple', blur=40, offset=(10, -15)))
-        with transform(CENTER), rotate(25):
+        with transform(CENTER), rotate(-25):
             image('tests/_in/plaid.png', 300, 200, width=60, shadow=Shadow('black', blur=35, offset=12))
         frame = _ctx.canvas.commit()
 

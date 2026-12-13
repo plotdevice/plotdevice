@@ -33,7 +33,7 @@ for i in range(100):
     # loop with a pop.
     with transform():
         # Rotate in increments of 45 degrees.
-        rotate(random(5)*45)
+        rotate(-random(5)*45)
         fontsize(random(800))
         fill(choice((white,black,red)))
 

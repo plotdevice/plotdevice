@@ -29,7 +29,7 @@ def primitives(x, y):
     x += 75
     arrow(x+50, y+25, 50)
     x += 75
-    arrow(x+60, y+25, 50, type=FORTYFIVE).rotate(-45)
+    arrow(x+60, y+25, 50, type=FORTYFIVE).rotate(45)
 
 def basictext(x, y):
     text("Hello", x, y)
@@ -150,7 +150,7 @@ def images(x, y):
     y -= h/2.0*zoom
     bmp = image("icon.png", x,y, width=w/2, plot=False) # half size
     plot(bmp)
-    with translate(125,0), rotate(90):                  # half size, rotated
+    with translate(125,0), rotate(-90):                  # half size, rotated
         image(bmp)
     with translate(259,0), rotate(180), scale(2.0):     # doubled (back to full size), flipped
         image(bmp)
@@ -234,7 +234,7 @@ marker(140)
 nostroke()
 text("Rotated primitives", 20, 165)
 push()
-rotate(45)
+rotate(-45)
 primitives(140,140)
 pop()
 
@@ -314,7 +314,7 @@ translate(0, 140)
 marker(140)
 nostroke()
 text("Rotated text", 20, 165)
-with rotate(45):
+with rotate(-45):
     basictext(140, 165)
 
 # Text blocks
@@ -329,7 +329,7 @@ translate(0, 140)
 marker(140)
 nostroke()
 text("Rotated text blocks", 20, 165)
-with rotate(45):
+with rotate(-45):
     textblock(140, 165)
 
 # Outlined text
