@@ -166,6 +166,13 @@ class FrameTests(PlotDeviceTestCase):
         self.assertEqual(plotted.alpha, .3)
         self.assertEqual(tuple(plotted.transform.matrix), tuple(img.transform.matrix))
 
+        # a None dimension unbounds it, as in image()
+        img.height = 20
+        self.assertIsNone(plot(img, 10, 10, 30, None).height)
+        self.assertEqual(plot(img, 10, 10, 30).height, 20)
+        with self.assertRaises(DeviceError):
+            plot(img, width='condensed')
+
     def test_copies_cover_their_state(self):
         # copy() lists Bezier and Image attrs by hand
         from plotdevice.gfx.bezier import Bezier

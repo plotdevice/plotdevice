@@ -1238,6 +1238,79 @@ class DrawingTests(PlotDeviceTestCase):
         self.assertIs(plot(r, live=True, fill='red'), r)
         self.assertEqual(tuple(r.fill.rgba), tuple(Color('red').rgba))
 
+    def test_plot_path_size(self):
+        # a path is scaled around its anchor, and stretched only when given both dimensions
+        size(200, 200)
+        def box(path):
+            (x, y), (w, h) = path.bounds
+            return tuple(round(v, 6) for v in (x, y, w, h))
+        r, p = rect(10, 10, 40, 20, plot=False), poly(50, 50, 20, plot=False)
+        self.assertEqual(box(plot(r, 90, 80, 70)), (90, 80, 70, 35))
+        self.assertEqual(box(plot(r, 90, 80, 70, 30)), (90, 80, 70, 30))
+        self.assertEqual(box(plot(r, Point(90, 80), Size(70, 30))), (90, 80, 70, 30))
+        self.assertEqual(box(plot(p, 90, 80, 70)), (55, 45, 70, 70))
+        self.assertEqual(box(plot(p, 90, 80, 70, 30)), (55, 65, 70, 30))
+        self.assertEqual(tuple(plot(p, 90, 80, 70).center), (90, 80)) # its center goes with it
+        self.assertEqual(tuple(plot(p, 90, 80, 70, center=(5, 5)).center), (5, 5)) # unless one is given
+        self.assertEqual(box(plot(p, height=70)), (15, 15, 70, 70)) # resized in place
+        self.assertEqual(box(plot(r, x=90, width=70)), (90, 10, 70, 35))
+        self.assertEqual(box(plot(r, 90, 80, width=70, height=30)), (90, 80, 70, 30))
+        self.assertEqual(box(plot(r, Region(90, 80, 70, 30))), (90, 80, 70, 30))
+        self.assertEqual(box(plot(r, x=90, w=70, h=30)), (90, 10, 70, 30)) # w & h work like width & height
+        with self.assertRaises(DeviceError):
+            plot(r, 1, 2, 3, 4, 5)
+        with self.assertRaises(DeviceError):
+            plot(r, width='condensed')
+        self.assertEqual((box(r), box(p)), ((10, 10, 40, 20), (30, 30, 40, 40))) # the originals are untouched
+
+        # a dimension the path has no extent in is ignored
+        flat, tall = line(10, 10, 60, 10, plot=False), line(10, 10, 10, 60, plot=False)
+        self.assertEqual(box(plot(flat, 90, 80, 70, 30)), (90, 80, 70, 0))
+        self.assertEqual(box(plot(flat, height=30)), (10, 10, 50, 0))
+        self.assertEqual(box(plot(tall, 90, 80, 70)), (90, 80, 0, 50))
+        self.assertEqual(box(plot(tall, 90, 80, 70, 30)), (90, 80, 0, 30))
+        tall.fit(width=70)
+        self.assertEqual(box(tall), (10, 10, 0, 50))
+
+    def test_bezier_path_size(self):
+        # bezier() moves & resizes a path the way plot() does, but draws it with the current state
+        size(200, 200)
+        def box(path):
+            (x, y), (w, h) = path.bounds
+            return tuple(round(v, 6) for v in (x, y, w, h))
+        with transform():
+            rotate(30)
+            r = rect(10, 10, 40, 20, fill='red', plot=False)
+        fill('blue')
+        plotted, made = plot(r, 90, 80, 70), bezier(r, 90, 80, 70)
+        self.assertEqual((box(plotted), box(made)), ((90, 80, 70, 35), (90, 80, 70, 35)))
+        self.assertEqual(tuple(plotted.transform.matrix), tuple(r.transform.matrix))
+        self.assertEqual(tuple(made.transform.matrix), tuple(Transform().matrix))
+        self.assertEqual(tuple(plotted.fill.rgba), tuple(Color('red').rgba))
+        self.assertEqual(tuple(made.fill.rgba), tuple(Color('blue').rgba))
+        self.assertEqual(len(canvas), 2)
+
+        p = poly(50, 50, 20, plot=False)
+        self.assertEqual(box(bezier(p, 90, 80, 70, 30)), (55, 65, 70, 30))
+        self.assertEqual(box(bezier(p, Point(90, 80), Size(70, 30))), (55, 65, 70, 30))
+        self.assertEqual(box(bezier(p, x=90, y=80, width=70)), (55, 45, 70, 70))
+        self.assertEqual(box(bezier(p, height=70)), (15, 15, 70, 70))
+        self.assertEqual(tuple(bezier(p, 90, 80, 70).center), (90, 80))
+        self.assertEqual(tuple(bezier(p, 90, 80, 70, center=(5, 5)).center), (5, 5))
+        self.assertEqual(box(bezier([(10, 10), (60, 20), (40, 70)], 90, 80, 70)), (90, 80, 70, 84))
+        self.assertEqual(box(bezier(line(10, 10, 60, 10, plot=False), 90, 80, 70, 30)), (90, 80, 70, 0))
+        self.assertEqual(box(p), (30, 30, 40, 40))
+        count = len(canvas)
+        bezier(p, 90, 80, 70, plot=False)
+        self.assertEqual(len(canvas), count)
+
+        # there's nothing to resize when starting a new path
+        with self.assertRaises(DeviceError):
+            bezier(20, 20, 70, 30)
+        with bezier(20, 20, plot=False) as started:
+            lineto(80, 30)
+        self.assertEqual(box(started), (20, 20, 60, 10))
+
     def test_with_state_restores(self):
         fill('red'); stroke('blue'); font('Avenir', 12); font('Baskerville', 30)
         with fill('green'):

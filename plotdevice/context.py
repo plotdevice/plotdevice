@@ -8,7 +8,7 @@ from .lib.cocoa import *
 from .lib import pathmatics
 from .lib.io import MovieExportSession, HEVC, PRORES
 from .util import _copy_attr, _copy_attrs, _flatten, numlike
-from .gfx.geometry import Dimension, IDENTITY, parse_coords
+from .gfx.geometry import Dimension, IDENTITY, parse_coords, parse_frame
 from .gfx.typography import Layout
 from .gfx import *
 from .gfx.colors import _canonical, Tilings
@@ -223,25 +223,34 @@ class Context:
 
     ### Bezier Path Commands ###
 
-    def bezier(self, x=None, y=None, **kwargs):
+    def bezier(self, path=None, *coords, **kwargs):
         """Create and plot a new bezier path."""
         draw = self._should_plot(kwargs)
         try: # accept a Point as the first arg
-            x, y = parse_coords([x], [Point])
+            start = parse_coords([path], [Point])
         except:
-            pass
+            start = None
 
-        Bezier.validate(kwargs)
-        if isinstance(x, (list, tuple, Bezier)):
+        if start is None and isinstance(path, (list, tuple, Bezier)):
             # if the first arg is an iterable of point tuples or an existing Bezier, apply
             # the `close` kwarg immediately since the path is already fully-specified
-            pth = Bezier(path=x, **kwargs)
+            frame = parse_frame(coords, kwargs)
+            Bezier.validate(kwargs)
+            pth = Bezier(path, **frame, **kwargs)
             pth._autoclose()
         else:
             # otherwise start a new path with the presumption that it will be populated
             # in a `with` block or by adding points manually. begins with a moveto
             # element if an x,y coord was provided and relies on Bezier's __enter__
             # method to update self._path if appropriate
+            if len(coords) > 1:
+                sizeless = "bezier() can only resize an existing path or list of points"
+                raise DeviceError(sizeless)
+            if start is None:
+                x, y = kwargs.pop('x', path), kwargs.pop('y', coords[0] if coords else None)
+            else:
+                x, y = start
+            Bezier.validate(kwargs)
             pth = Bezier(**kwargs)
             if numlike(x) and numlike(y):
                 pth.moveto(x,y)
@@ -1548,20 +1557,8 @@ class Context:
         # make additional modifications on that instance
         grob = obj if kwargs.pop('live', False) else obj.copy()
 
-        # if there are any positional args following the grob, assign a new x/y (and possibly w/h)
-        plain_numbers = len(coords) in (2, 3) and all(type(c) in (int, float) for c in coords)
-        if plain_numbers and len(coords) == 2:
-            grob.x, grob.y = parse_coords(coords, [Point])
-        elif plain_numbers and len(coords) == 3:
-            (grob.x, grob.y), grob.width = parse_coords(coords, [Point,float])
-        elif coords:
-            try:
-                (grob.x, grob.y), (grob.width, grob.height) = parse_coords(coords, [Point,Size])
-            except:
-                try:
-                    (grob.x, grob.y), grob.width = parse_coords(coords, [Point,float])
-                except:
-                    grob.x, grob.y = parse_coords(coords, [Point])
+        # move & resize the grob to the x/y (and possibly w/h) in its args or kwargs
+        grob._place(parse_frame(coords, kwargs))
 
         # for any valid kwargs, assign the value to the attr of the same name
         grob.__class__.validate(kwargs)

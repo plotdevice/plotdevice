@@ -46,7 +46,7 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
     stateAttrs = ('_pdpath', '_fulcrum', '_anchor')
     opts = ('close', 'smooth')
 
-    def __init__(self, path=None, **kwargs):
+    def __init__(self, path=None, *, x=None, y=None, width=None, height=None, **kwargs):
         super().__init__(**kwargs)
         self._fulcrum = None # centerpoint (set by center-based primitives, unless it already been initialized)
         self._anchor = None # what x & y refer to, defaulting to the bounds' origin
@@ -77,6 +77,9 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
 
         # decide what needs to be done at the end of the `with` context
         self._needs_closure = kwargs.get('close', False)
+
+        # move & resize the path before setting its center
+        self._place(dict(x=x, y=y, width=width, height=height))
 
         # set a custom origin for CENTER-mode transforms
         if kwargs.get('center') is not None:
@@ -521,7 +524,15 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
                    keep the aspect ratio.
         """
 
+
         (px, py), (pw, ph) = self.bounds
+
+        # don't try scaling along axes where the path has no extent
+        if pw == 0:
+            width = None
+        if ph == 0:
+            height = None
+
         t = Transform()
         if x is not None and y is None:
             t.translate(x, py)
@@ -537,10 +548,37 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
             t.scale(height / ph)
         elif width is not None and height is not None:
             if stretch:
-                t.scale(width /pw, height / ph)
+                t.scale(width / pw, height / ph)
             else:
-                t.scale(min(width /pw, height / ph))
+                t.scale(min(width / pw, height / ph))
         t.translate(-px, -py)
+        self._pdpath = t.apply(self)._pdpath
+        self._fulcrum = t.apply(self._fulcrum) if self._fulcrum else None
+        self._anchor = t.apply(self._anchor) if self._anchor else None
+
+    def _place(self, frame):
+        # put the anchor at x,y and scale around it, stretching if both dimensions are given
+        x, y, width, height = [frame.get(k) for k in ('x', 'y', 'width', 'height')]
+        if x is None and y is None and width is None and height is None:
+            return
+        for dim in (width, height):
+            if dim is not None and not numlike(dim):
+                invalid = "Expected a number for the path's width & height (not %r)" % (dim,)
+                raise DeviceError(invalid)
+
+        # don't try scaling along axes where the path has no extent
+        at, (pw, ph) = self.anchor, self.bounds.size
+        sx = width / pw if width is not None and pw else None
+        sy = height / ph if height is not None and ph else None
+        if sx is None:
+            sx = 1 if sy is None else sy
+        if sy is None:
+            sy = sx
+
+        t = Transform()
+        t.translate(at.x if x is None else x, at.y if y is None else y)
+        t.scale(sx, sy)
+        t.translate(-at.x, -at.y)
         self._pdpath = t.apply(self)._pdpath
         self._fulcrum = t.apply(self._fulcrum) if self._fulcrum else None
         self._anchor = t.apply(self._anchor) if self._anchor else None

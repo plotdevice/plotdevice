@@ -219,6 +219,11 @@ class FrameMixin(Grob):
             self._resized()
     h = height = property(_get_height, _set_height)
 
+    def _place(self, frame):
+        # a None dimension is unbounded rather than omitted
+        for attr, val in frame.items():
+            setattr(self, attr, val)
+
     def _resized(self):
         pass # overridden by Text & TextBlock
 

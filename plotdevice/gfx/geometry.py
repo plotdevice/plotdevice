@@ -507,6 +507,38 @@ def parse_coords(coords, types):
         return objs[0]
     return objs
 
+def parse_frame(coords, kwargs=None):
+    """Unpacks the x, y, width, & height given in an *args tuple and any kwargs into a dict, omitting the rest"""
+    unset = object() # tells an omitted dimension from an explicit None
+    x = y = width = height = unset
+    if len(coords) == 1 and isinstance(coords[0], NSRect):
+        coords = (Region(coords[0]),)
+    plain_numbers = len(coords) in (2, 3) and all(type(c) in (int, float) for c in coords)
+    if plain_numbers and len(coords) == 2:
+        x, y = parse_coords(coords, [Point])
+    elif plain_numbers and len(coords) == 3:
+        (x, y), width = parse_coords(coords, [Point,float])
+    elif coords:
+        try:
+            (x, y), (width, height) = parse_coords(coords, [Point,Size])
+        except DeviceError:
+            try:
+                (x, y), width = parse_coords(coords, [Point,float])
+            except DeviceError:
+                try:
+                    x, y = parse_coords(coords, [Point])
+                except DeviceError:
+                    invalid = "Expected an x/y point (and optional width/height) but got %r" % (coords,)
+                    raise DeviceError(invalid) from None
+
+    # keyword args override positional ones
+    if kwargs is not None:
+        x, y = kwargs.pop('x', x), kwargs.pop('y', y)
+        width = kwargs.pop('width', kwargs.pop('w', width))
+        height = kwargs.pop('height', kwargs.pop('h', height))
+    frame = dict(x=x, y=y, width=width, height=height)
+    return {k: v for k, v in frame.items() if v is not unset}
+
 
 ### Unit-conversions for canvas measurements ###
 
