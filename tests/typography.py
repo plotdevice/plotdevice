@@ -560,6 +560,11 @@ class TypographyTests(PlotDeviceTestCase):
         self.assertEqual([line.text for line in copied.lines], [line.text for line in t.lines])
         self.assertEqual(copied.frame, t.frame)
 
+    def test_self_closed_tags_cover_the_line_break_after_them(self):
+        t = text(20, 20, xml='one<br/>\ntwo', plot=False)
+        br, = t.select('br')
+        self.assertEqual((br.start, br.end), (3, 4))
+
     def test_lines_cover_the_text(self):
         # each line picks up where the last one ended, hyphenated or not
         size(300, 400)

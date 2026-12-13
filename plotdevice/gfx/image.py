@@ -43,9 +43,9 @@ class Image(EffectsMixin, TransformMixin, FrameMixin, Grob):
               If both are omitted default to full-size
 
         Optional keyword parameters:
-          - data: a stream of bytes of image data. If the data begins with the
-                  characters "base64," the remainder of the stream will be
-                  decoded before loading
+          - data: the bytes of an image file, or a string beginning with the
+                  characters "base64," whose remainder will be decoded
+                  before loading
           - alpha: the image opacity (0-1.0)
           - blend: a blend mode name
 
@@ -54,12 +54,12 @@ class Image(EffectsMixin, TransformMixin, FrameMixin, Grob):
            Image("foo.png", x, y, w, h)
            Image(<Image object>, x, y, height=h)
            Image(x, y, src='path-or-url')
-           Image(x, y, data='<raw bytes from an image file>')
+           Image(x, y, data=b'<raw bytes from an image file>')
            Image(x, y, data='base64,<b64-encoded bytes>')
            Image(canvas, x, y)
         """
         # let the mixins handle transforms & effects
-        super(Image, self).__init__(**kwargs)
+        super().__init__(**kwargs)
 
         # look for a path or Image as the first arg, or a `data` kwarg (plus `image` for compat)
         args = list(args)
@@ -128,9 +128,12 @@ class Image(EffectsMixin, TransformMixin, FrameMixin, Grob):
         _cache = _ctx._imagecache
 
         if data is not None:
-            # convert the str into an NSData (possibly decoding along the way)
+            # convert the bytes into an NSData (possibly decoding along the way)
             if isinstance(data, str) and data.startswith('base64,'):
                 data = NSData.alloc().initWithBase64EncodedString_options_(data[7:], NSDataBase64DecodingIgnoreUnknownCharacters)
+            elif isinstance(data, str):
+                invalid = "Image data should be bytes or a string starting with 'base64,' (not an unencoded str)"
+                raise DeviceError(invalid)
             elif not isinstance(data, NSData):
                 data = NSData.dataWithBytes_length_(data, len(data))
             key, mtime, err_info = data.hash(), None, type(data)
@@ -538,7 +541,7 @@ class Snapshot(Image):
 import time
 re_padded = re.compile(r'{(\d+)}')
 
-class ExportRenderer(object):
+class ExportRenderer:
     """Renders an export's frames one at a time on a thread of its own"""
     def __init__(self):
         self._error = None
@@ -573,7 +576,7 @@ class ExportRenderer(object):
             except Exception as err:
                 self._failed, self._error = True, err
 
-class ImageWriter(object):
+class ImageWriter:
     def __init__(self, fname, format, **opts):
         self.fname = os.path.expanduser(fname)
         self.format = format

@@ -124,7 +124,7 @@ class RenderState(threading.local):
 
 _state = RenderState()
 
-class RenderLock(object):
+class RenderLock:
     """Serializes Core Graphics calls across threads
 
     Renders run until their time slice elapses, then hand off to the next thread.

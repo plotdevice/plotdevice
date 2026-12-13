@@ -16,7 +16,7 @@ from .bezier import Bezier
 from .image import Image
 from .. import gfx, DeviceError
 
-class Canvas(object):
+class Canvas:
     _ctx = None
 
     def __init__(self, width=512, height=512, unit=px):
@@ -117,7 +117,7 @@ class Canvas(object):
         self.commit(Output.parse(CMYK if cmyk else colors, format)).save(fname, format, zoom)
 
 
-class Frame(object):
+class Frame:
     """A committed copy of a Canvas (or of another Frame, with output/proof settings)"""
 
     def __init__(self, src, output=None, proof=None):
@@ -365,7 +365,7 @@ class Frame(object):
         fname = NSString.stringByExpandingTildeInPath(fname)
         data.writeToFile_atomically_(fname, False)
 
-class FrameBounds(object):
+class FrameBounds:
     """Where a frame's grobs can draw"""
 
     # blend modes that reach outside the shape
@@ -464,7 +464,7 @@ class PostScriptView(NSView):
     # dataWithEPSInsideRect_ instead
 
     def initWithCanvas_(self, canvas):
-        super(PostScriptView, self).initWithFrame_( ((0, 0), canvas.pagesize) )
+        super().initWithFrame_( ((0, 0), canvas.pagesize) )
         self.canvas = canvas
         return self
 

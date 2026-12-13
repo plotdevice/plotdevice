@@ -57,6 +57,16 @@ class CompositingTests(PlotDeviceTestCase):
         with clip(poly(64,64, 50, sides=5)):
             image('tests/_in/plaid.png')
 
+    def test_image_data_takes_bytes_or_base64(self):
+        from base64 import b64encode
+        with open('tests/_in/plaid.png', 'rb') as f:
+            raw = f.read()
+        by_path = image('tests/_in/plaid.png', plot=False).size
+        self.assertEqual(image(data=raw, plot=False).size, by_path)
+        self.assertEqual(image(data='base64,' + b64encode(raw).decode(), plot=False).size, by_path)
+        with self.assertRaises(DeviceError):
+            image(data=raw.decode('latin-1'), plot=False)
+
     @reference('compositing/clip-image.png')
     def test_clip_image(self):
         # ref/Compositing/commands/clip()

@@ -376,7 +376,7 @@ class PlotDevicePreferencesController(NSWindowController):
         found, _, action = self._tool
 
         if action == 'reveal':
-            os.system(b'open --reveal "%s"' % found.encode('utf-8'))
+            os.system('open --reveal "%s"' % found)
         elif action in ('install', 'repair'):
             locs = [loc.replace(os.environ['HOME'], '~') for loc in possibleToolLocations()]
             self.toolInstallMenu.removeAllItems()

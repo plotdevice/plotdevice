@@ -516,7 +516,7 @@ def parse_display_name(dname):
 
     return weight, wgt_val, width, wid_val, variant
 
-class Librarian(object):
+class Librarian:
     _mgr = NSLayoutManager.alloc().init()
 
     def __init__(self):

@@ -78,7 +78,7 @@ def _commit_all(grobs, held=False):
         committed.append(grob._commit(copying))
     return tuple(committed)
 
-class Frob(object):
+class Frob:
     """A FoRmatting OBject encapsulates changes to the graphics context state.
 
     It can be appended to the current canvas for a one-shot change or pushed onto the
@@ -247,11 +247,11 @@ class Effect(Frob):
             self._fx['shadow'] = Effect._validate('shadow', spec)
     shadow = property(_get_shadow, _set_shadow)
 
-class Shadow(object):
+class Shadow:
     kwargs = ('color','blur','offset')
 
     def __init__(self, *args, **kwargs):
-        super(Shadow, self).__init__()
+        super().__init__()
         if args and isinstance(args[0], Shadow):
             self._color, self._blur, self._offset = args[0]._color, args[0]._blur, args[0]._offset
             for attr, val in kwargs.items():

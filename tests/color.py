@@ -29,7 +29,7 @@ def _image(path):
 
 class ColorTests(PlotDeviceTestCase):
     def setUp(self):
-        super(ColorTests, self).setUp()
+        super().setUp()
         _ctx._resetContext()
         self.tmp = tempfile.mkdtemp()
 
@@ -1153,7 +1153,7 @@ class ColorTests(PlotDeviceTestCase):
         # Run Fullscreen keeps the window's proof
         from plotdevice.gui.views import FullscreenView
         from plotdevice.gfx.profiles import Proof
-        class Presenter(object):
+        class Presenter:
             def render(self, frame, *args, **kwargs):
                 self.frame = frame
         self._press_swatches()

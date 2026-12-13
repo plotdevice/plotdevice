@@ -46,13 +46,13 @@ def nrReally(ctx, numberclass):
             #return "x"
             return "x + %s" % nr(ctx,GRIDDELTA)
         else:
-            return random(-COMP_WIDTH/2,COMP_WIDTH/2)
+            return random(-COMP_WIDTH//2,COMP_WIDTH//2)
     elif numberclass == YCOORD:
         if ctx.inGrid():
             #return "y"
             return "y + %s" % nr(ctx,GRIDDELTA)
         else:
-            return random(-COMP_HEIGHT/2,COMP_HEIGHT/2)
+            return random(-COMP_HEIGHT//2,COMP_HEIGHT//2)
     elif numberclass == XSIZE:
         return random(0,COMP_WIDTH)
     elif numberclass == YSIZE:
@@ -216,7 +216,7 @@ def genProgram():
 size(%s, %s)
 translate(%s, %s)
 colormode(HSB)
-""" % (COMP_WIDTH, COMP_HEIGHT, COMP_WIDTH/2, COMP_HEIGHT/2)
+""" % (COMP_WIDTH, COMP_HEIGHT, COMP_WIDTH//2, COMP_HEIGHT//2)
     ctx = Context()
     for i in range(random(10,20)):
         s += genStatement(ctx)

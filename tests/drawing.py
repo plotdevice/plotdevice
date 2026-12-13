@@ -300,6 +300,11 @@ class DrawingTests(PlotDeviceTestCase):
         with transform(ccw=True):
             self.assertEqual(semicircle(), expected)
 
+    def test_equal_curves_hash_alike(self):
+        a, b = [list(bezier([(10, 20), (30, 40)], plot=False)) for _ in range(2)]
+        self.assertEqual(a, b)
+        self.assertEqual(len(set(a + b)), 2)
+
     def test_paths_closepath(self):
         # closepath() closes the current subpath, once, and does nothing without one
         def triangle(x):

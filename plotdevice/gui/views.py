@@ -16,13 +16,13 @@ class CenteringClipView(NSClipView):
     """Centers small canvases and confines scrolling over large ones"""
 
     def setFrameSize_(self, size):
-        super(CenteringClipView, self).setFrameSize_(size)
+        super().setFrameSize_(size)
         doc = self.documentView()
         if isinstance(doc, GraphicsView):
             doc.fitToViewport()
 
     def constrainBoundsRect_(self, proposed):
-        rect = super(CenteringClipView, self).constrainBoundsRect_(proposed)
+        rect = super().constrainBoundsRect_(proposed)
         doc = self.documentView()
         if isinstance(doc, GraphicsView) and doc.canvasSize is not None:
             def confine(origin, extent, inset, canvas, document):
@@ -47,7 +47,7 @@ class CenteringClipView(NSClipView):
             x = min(max(x, -vw / 4), W - vw + vw / 4) if W > vw else centered.x
             y = min(max(y, -vh / 4), H - vh + vh / 4) if H > vh else centered.y
             point = (x, y)
-        super(CenteringClipView, self).scrollToPoint_(point)
+        super().scrollToPoint_(point)
 
     def scrollWheel_(self, event):
         # support option-scroll zooming
@@ -57,7 +57,7 @@ class CenteringClipView(NSClipView):
         if zooming and zoomable:
             doc.scrollWheel_(event)
         else:
-            super(CenteringClipView, self).scrollWheel_(event)
+            super().scrollWheel_(event)
 
 class GraphicsView(NSView):
     script = IBOutlet()
@@ -68,7 +68,7 @@ class GraphicsView(NSView):
 
     def initWithFrame_(self, frame):
         # nib loading calls back into the view (scrolls, a backing change) before awakeFromNib
-        self = super(GraphicsView, self).initWithFrame_(frame)
+        self = super().initWithFrame_(frame)
         self.canvas = None
         self.canvasSize = None
         self.mousedown = False
@@ -126,7 +126,7 @@ class GraphicsView(NSView):
     ### window ###
 
     def viewDidMoveToWindow(self):
-        super(GraphicsView, self).viewDidMoveToWindow()
+        super().viewDidMoveToWindow()
         scrollview = self.enclosingScrollView()
         if self.window() is None or scrollview is None:
             return
@@ -143,7 +143,7 @@ class GraphicsView(NSView):
                                              NSViewBoundsDidChangeNotification, scrollview.contentView())
 
     def viewWillMoveToWindow_(self, window):
-        super(GraphicsView, self).viewWillMoveToWindow_(window)
+        super().viewWillMoveToWindow_(window)
         # drop renders that finish outside a window
         self._presenter.attached = window is not None
         # drop the observers on teardown
@@ -158,7 +158,7 @@ class GraphicsView(NSView):
 
     def viewDidChangeBackingProperties(self):
         # re-render for a display with a different pixel density
-        super(GraphicsView, self).viewDidChangeBackingProperties()
+        super().viewDidChangeBackingProperties()
         win = self.window()
         if win is None:
             return
@@ -392,7 +392,7 @@ class GraphicsView(NSView):
         zooming = bool(event.modifierFlags() & NSAlternateKeyMask)
         zoomable = self.canvas is not None and scrollview is not None
         if not (zooming and zoomable):
-            super(GraphicsView, self).scrollWheel_(event)
+            super().scrollWheel_(event)
             return
 
         # make wheel ticks and trackpad deltas feel alike
@@ -495,7 +495,7 @@ class GraphicsView(NSView):
 class FullscreenWindow(NSWindow):
 
     def initWithRect_(self, fullRect):
-        super(FullscreenWindow, self).initWithContentRect_styleMask_backing_defer_(fullRect, NSBorderlessWindowMask, NSBackingStoreBuffered, True)
+        super().initWithContentRect_styleMask_backing_defer_(fullRect, NSBorderlessWindowMask, NSBackingStoreBuffered, True)
         return self
 
     def canBecomeKeyWindow(self):
@@ -505,7 +505,7 @@ class FullscreenView(NSView):
     proof = None # proof when Run Fullscreen began
 
     def init(self):
-        super(FullscreenView, self).init()
+        super().init()
         self.canvas = None
         self.mousedown = False
         self.keydown = False

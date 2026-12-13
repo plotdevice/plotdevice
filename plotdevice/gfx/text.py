@@ -100,7 +100,7 @@ class Text(EffectsMixin, TransformMixin, FrameMixin, StyleMixin, Grob):
             return
 
         # let the various mixins have a crack at the kwargs
-        super(Text, self).__init__(**kwargs)
+        super().__init__(**kwargs)
 
         # maintain a lookup table of nodes within xml input
         self._nodes = {}
@@ -949,7 +949,7 @@ class Text(EffectsMixin, TransformMixin, FrameMixin, StyleMixin, Grob):
         return path
 
 
-class TextFragment(object):
+class TextFragment:
     """Represents a substring region within a Text object (via its `find` or `select` method)
 
     Properties:

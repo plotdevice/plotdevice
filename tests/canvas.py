@@ -7,7 +7,7 @@ from plotdevice import *
 from plotdevice import _ctx, gfx, lib, DeviceError
 import objc
 
-class _Poison(object):
+class _Poison:
     """Stands in for _ctx and fails on any attribute access"""
     def __getattr__(self, attr):
         raise AssertionError('rendering read _ctx.%s' % attr)
@@ -766,6 +766,13 @@ class CanvasTests(PlotDeviceTestCase):
             expected = [stdlib.choice(seq) for _ in range(10)]
             stdlib.seed(67)
             self.assertEqual([choice(seq) for _ in range(10)], expected)
+
+    def test_odict_and_ddict_repr(self):
+        self.assertEqual(repr(odict([('foo', 12), ('bar', 14)])), "odict{\n  'foo': 12\n  'bar': 14\n}")
+        self.assertEqual(repr(odict()), 'odict{}')
+        counts = ddict(int)
+        counts['a'] += 1
+        self.assertEqual(repr(counts), "ddict{\n  'a': 1\n}")
 
     def test_dimension_range(self):
         # reproduces https://github.com/plotdevice/plotdevice/issues/67

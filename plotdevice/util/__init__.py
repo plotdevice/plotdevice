@@ -82,8 +82,6 @@ def files(path="*", case=True):
     For a case insensitive search, call files() with case=False
     """
     from .iglob import iglob
-    # if type(path)==unicode:
-    #     path.encode('utf-8')
     path = os.path.expanduser(path)
 
     return list(iglob(path, case=case))
@@ -223,10 +221,10 @@ def numlike(obj):
 
 ### give ordered- and default-dict a nicer repr ###
 
-class BetterRepr(object):
+class BetterRepr:
     def __repr__(self, indent=2):
         result = '%s{'%self.__class__.__name__
-        for k,v in self.iteritems():
+        for k,v in self.items():
             if isinstance(v, BetterRepr):
                 vStr = v.__repr__(indent + 2)
             else:
@@ -266,7 +264,7 @@ class ddict(BetterRepr,defaultdict):
         lst_dict['foo'].append(42)    # sets 'foo' to [42]
 
         num_dict = ddict(int)
-        print num_dict['bar']         # prints '0'
+        print(num_dict['bar'])        # prints '0'
         num_dict['baz'] += 2          # increments 'baz' from 0 to 2
 
     """
@@ -282,7 +280,7 @@ class adict(BetterRepr, dict):
     but the assigned value can be read out using traditional `d["name"]` syntax.
     """
     def __init__(self, *args, **kw):
-        super(adict, self).__init__(*args, **kw)
+        super().__init__(*args, **kw)
         self.__initialised = True
 
     def __getattr__(self, key):

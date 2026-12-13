@@ -15,7 +15,7 @@ __all__ = ['Sandbox']
 Outcome = namedtuple('Outcome', ['ok', 'output'])
 Echo = namedtuple('Echo', ['isErr', 'data'])
 
-class Metadata(object):
+class Metadata:
     __slots__ = 'args', 'virtualenv', 'first', 'frame', 'last', 'loop', 'colors'
     def __init__(self, **opts):
         for k,v in opts.items(): setattr(self,k,v)
@@ -27,7 +27,7 @@ class Metadata(object):
         for k in self.__slots__:
             yield k, getattr(self, k)
 
-class Delegate(object):
+class Delegate:
     """No-op sandbox delegate that will be used by default if a delegate isn't specified"""
     def exportRender(self, frame, work):
         work(None)
@@ -58,7 +58,7 @@ class ScriptDoctor(ast.NodeVisitor):
     def generic_visit(self, node):
         pass
 
-class Sandbox(object):
+class Sandbox:
 
     def __init__(self, delegate=None):
         self._meta = None       # runtime opts for the script
@@ -432,8 +432,8 @@ class Sandbox(object):
         # self.session = None
         self.delegate = None
 
-class StdIO(object):
-    class OutputFile(object):
+class StdIO:
+    class OutputFile:
         def __init__(self, stream, streamname):
             self._stream = stream
             self.fileno = lambda: 1 if streamname=='stdout' else 2

@@ -1,6 +1,5 @@
 # a cut & paste job from python's glob.py (with trivial modifications to support case-insensitive matching)
 
-import sys
 import os
 import re
 import fnmatch
@@ -45,12 +44,9 @@ def iglob(pathname, case=True):
 def glob1(dirname, pattern, case):
     if not dirname:
         dirname = os.curdir
-    if isinstance(pattern, str) and not isinstance(dirname, str):
-        dirname = str(dirname, sys.getfilesystemencoding() or
-                                   sys.getdefaultencoding())
     try:
         names = os.listdir(dirname)
-    except os.error:
+    except OSError:
         return []
     if pattern[0] != '.':
         names = [n for n in names if n[0] != '.']

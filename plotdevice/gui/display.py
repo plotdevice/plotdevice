@@ -226,7 +226,7 @@ class FrameQueue:
             deliver(result, err)
         job._delivered = True
 
-class Rasterizer(object):
+class Rasterizer:
     """Draws a view's frames into PDSurfaces on the window's render thread"""
     DEPTH = FrameQueue.DEPTH + 2 # in-flight frames plus the double-buffered display surfaces
     BACKDROP_SIDE = 2048 # longest side of the low-res preview behind the zoom tiles
@@ -286,7 +286,7 @@ class Rasterizer(object):
         """Mark a surface as being display-only (so it won't be drawn to)"""
         self._onscreen = (surface,) + self._onscreen[:1]
 
-class FrameTiles(object):
+class FrameTiles:
     """A still canvas frame broken into tiles at one zoom and density"""
     TILE_SIDE = 1024     # tile edge, in pixels
     BLEED = 2            # overlap to hide seams
@@ -380,7 +380,7 @@ class FrameTiles(object):
             tile = min(margin, key=distance)
             self._jobs[tile] = submit(tile)
 
-class FrameLayers(object):
+class FrameLayers:
     """The canvas layer that shows a tiled or viewport-only frame, and its sublayers"""
 
     def __init__(self, root):
@@ -489,7 +489,7 @@ class FrameLayers(object):
         color = bg._rgb if frame.output.mode == RGB else bg._cmyk
         return CGColorCreateCopyByMatchingToColorSpace(CGColorSpaceCreateWithName(kCGColorSpaceDisplayP3), kCGRenderingIntentDefault, color, None)
 
-class FramePresenter(object):
+class FramePresenter:
     """Renders a view's frames and presents those still wanted"""
 
     def __init__(self, root):
@@ -730,7 +730,7 @@ class FramePresenter(object):
             self._root.setContents_(result)
             self._rasterizer.shown(result)
 
-class ViewTracker(object):
+class ViewTracker:
     """Where the view is and how it moves"""
     RATIO = 1.5        # raster/viewport ratio for viewport mode
     START_SPEED = 3000 # max scroll speed, in points/sec

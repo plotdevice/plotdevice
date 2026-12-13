@@ -153,7 +153,7 @@ class ConsoleScript(ScriptController):
     def init(self):
         self._init_state()
         self._buf = '' # cache the export progress message between stdout writes
-        return super(ConsoleScript, self).init()
+        return super().init()
 
     def setScript_options_(self, path, opts):
         self.vm.path = path
@@ -187,12 +187,12 @@ class ConsoleScript(ScriptController):
     def runScript(self):
         if self.watcher.stale():
             self.vm.source = self.unicode_src
-        super(ConsoleScript, self).runScript()
+        super().runScript()
 
     def runFullscreen_(self, sender):
         if self.watcher.stale():
             self.vm.source = self.unicode_src
-        super(ConsoleScript, self).runFullscreen_(sender)
+        super().runFullscreen_(sender)
 
     def windowWillClose_(self, note):
         if self.vm.session:
@@ -233,18 +233,18 @@ class ConsoleScript(ScriptController):
 
     def crash(self):
         # a failed export render ends the run
-        super(ConsoleScript, self).crash()
+        super().crash()
         NSApp().delegate().done(ok=False)
 
     @objc.python_method
     def exportFrame(self, status, canvas=None):
-        super(ConsoleScript, self).exportFrame(status, canvas)
+        super().exportFrame(status, canvas)
         if not status.ok:
             NSApp().delegate().done(ok=False)
 
     @objc.python_method
     def exportStatus(self, event):
-        super(ConsoleScript, self).exportStatus(event)
+        super().exportStatus(event)
 
         if event == 'cancelled':
             msg = 'Halted after %i frames. Finishing file I/O...\n' % self.vm.session.rendered
@@ -260,7 +260,7 @@ class ConsoleScript(ScriptController):
 
     @objc.python_method
     def exportProgress(self, written, total, cancelled):
-        super(ConsoleScript, self).exportProgress(written, total, cancelled)
+        super().exportProgress(written, total, cancelled)
 
         if cancelled:
             msg = "%i frames to go..."%(total-written)

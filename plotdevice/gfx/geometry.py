@@ -60,7 +60,7 @@ def _finite(pt):
 
 ### tuple-like objects for grid dimensions ###
 
-class Pair(object):
+class Pair:
     """Base class for Point & Size objects (with basic arithmetic support)"""
     __slots__ = '_a', '_b'
     __hash__ = None
@@ -83,9 +83,6 @@ class Pair(object):
             return all(a==b for a,b in zip(self, other))
         except:
             return False
-
-    def __ne__(self, other):
-        return not self.__eq__(other)
 
     def __abs__(self): return self.__class__(abs(self._a), abs(self._b))
     def __pos__(self): return self.__class__(self._a, self._b)
@@ -238,7 +235,7 @@ class Size(Pair):
     h = height = property(_get_h, _set_h)
 
 
-class Region(object):
+class Region:
     """Represents a rectangular region combining a Point and a Size (as `origin` and `size`)
 
     Syntax:
@@ -332,9 +329,6 @@ class Region(object):
         if other is None: return False
         other = Region(other)
         return self.origin==other.origin and self.size==other.size
-
-    def __ne__(self, other):
-        return not self.__eq__(other)
 
     def __iter__(self):
         # allow for assignments like: (x,y), (w,h) = Region()
@@ -516,7 +510,7 @@ def parse_coords(coords, types):
 
 ### Unit-conversions for canvas measurements ###
 
-class MagicNumber(object):
+class MagicNumber:
     # be a well-behaved pseudo-number (based on the float in self.value)
     def __int__(self): return int(self.value)
     def __float__(self): return float(self.value)
@@ -598,7 +592,7 @@ NSAffineTransform.alloc().init() # invoke once so pyobjc 11 will be able to look
 _alloc, _init = NSAffineTransform.alloc, NSAffineTransform.pyobjc_instanceMethods.init
 new_transform = lambda: _init(_alloc())
 
-class Transform(object):
+class Transform:
 
     def __init__(self, transform=None):
         if transform is None:

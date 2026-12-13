@@ -167,7 +167,7 @@ class EditorView(NSView):
         bgcolor = editor_info('colors')['background']
         bgcolor.setFill()
         NSRectFillUsingOperation(rect, NSCompositeCopy)
-        super(EditorView, self).drawRect_(rect)
+        super().drawRect_(rect)
 
     @objc.python_method
     def _refresh(self):
@@ -578,7 +578,7 @@ class OutputTextView(NSTextView):
         # first responder. the `solution' here is to monitor the find bar's field
         # editor and notice when it is detached from the view hierarchy. it then
         # re-sets itself as first responder
-        super(OutputTextView, self).performFindPanelAction_(sender)
+        super().performFindPanelAction_(sender)
         if self._findTimer:
             self._findTimer.invalidate()
         self._findEditor = self.window().firstResponder().superview().superview()

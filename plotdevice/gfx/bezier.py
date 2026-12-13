@@ -47,7 +47,7 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
     opts = ('close', 'smooth')
 
     def __init__(self, path=None, **kwargs):
-        super(Bezier, self).__init__(**kwargs)
+        super().__init__(**kwargs)
         self._fulcrum = None # centerpoint (set by center-based primitives, unless it already been initialized)
         self._anchor = None # what x & y refer to, defaulting to the bounds' origin
 
@@ -668,7 +668,7 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
         """The total filled area enclosed by this path, in canvas units squared."""
         return pathmatics.area(self._pdpath, self._flatness())
 
-class Curve(object):
+class Curve:
 
     def __init__(self, cmd=None, pts=None):
         self.cmd = cmd
@@ -715,8 +715,8 @@ class Curve(object):
         return self.x == other.x and self.y == other.y \
             and self.ctrl1 == other.ctrl1 and self.ctrl2 == other.ctrl2
 
-    def __ne__(self, other):
-        return not self.__eq__(other)
+    def __hash__(self):
+        return hash((self.cmd, self.x, self.y, *self.ctrl1, *self.ctrl2))
 
     def angle(self, x=0, y=0):
         return Point(self.x, self.y).angle(x, y)

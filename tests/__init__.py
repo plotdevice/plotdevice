@@ -2,7 +2,6 @@ import os, sys
 import functools
 import unittest
 import random
-from distutils.spawn import find_executable
 from subprocess import check_output, PIPE
 from os.path import dirname, abspath, isdir, join, basename, splitext, relpath
 from glob import glob

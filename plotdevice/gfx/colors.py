@@ -57,7 +57,7 @@ def _components(cg):
 def _matched(cg, space):
     return CGColorCreateCopyByMatchingToColorSpace(space, kCGRenderingIntentDefault, cg, None)
 
-class Color(object):
+class Color:
 
     def __init__(self, *args, **kwargs):
         Color.validate(kwargs)
@@ -574,7 +574,7 @@ class Color(object):
             s = "".join(s[::2])
         return "#"+s
 
-class Tilings(object):
+class Tilings:
     BUDGET = 64 * 2**20 # max size in bytes of cached renders and shrunk tiles
     OVERHEAD = 2**18    # approximate measure of a render's fixed cost, in pixels
     BOXED = 32          # max number of 'box' tilings being tracked for promotion to 'whole port'
@@ -657,7 +657,7 @@ class Tilings(object):
 
 TILINGS = Tilings()
 
-class Pattern(object):
+class Pattern:
     def __init__(self, src, *size, width=None, height=None, x=None, y=None):
         from .image import Image, Snapshot
         from .bezier import Bezier
@@ -911,7 +911,7 @@ class Pattern(object):
         return Pattern(self)
 
 
-class Gradient(object):
+class Gradient:
     kwargs = ('steps', 'angle', 'center')
 
     def __init__(self, *colors, **kwargs):

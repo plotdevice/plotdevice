@@ -51,7 +51,7 @@ def pdf_text(text):
         return b'(%s)' % re.sub(rb'([\\()])', rb'\\\1', text.encode('ascii'))
     return b'<FEFF%s>' % text.encode('utf-16-be').hex().upper().encode()
 
-class Distiller(object):
+class Distiller:
     """Construct an incremental update fixing a Quartz PDF's blending and PDF/X"""
 
     def __init__(self, pdf, space, intent=None, title=None):
@@ -266,7 +266,7 @@ class Distiller(object):
         y, mo, d, h, mi, sec, z, sign, oh, om = [g.decode() if g else g for g in m.groups()]
         return '%s-%s-%sT%s:%s:%s%s' % (y, mo, d, h, mi, sec, 'Z' if z or not sign else '%s%s:%s' % (sign, oh, om))
 
-class PaperbackWriter(object):
+class PaperbackWriter:
     """Draws each frame it's given as the next page of one PDF file"""
 
     def __init__(self, fname, zoom=1.0, press=None):
@@ -310,7 +310,7 @@ class PaperbackWriter(object):
 
 ### Session objects which wrap the GCD-based export managers ###
 
-class ExportSession(object):
+class ExportSession:
     unfinished = set() # the app waits on these to quit
 
     def __init__(self):
@@ -421,7 +421,7 @@ re_padded = re.compile(r'{(\d+)}')
 class ImageExportSession(ExportSession):
     def __init__(self, fname, format='pdf', zoom=1.0, first=1, last=None, single=False, output=None, **rest):
         from ..gfx.profiles import Output, CMYK # circular import
-        super(ImageExportSession, self).__init__()
+        super().__init__()
         self.first = first
         self.single_file = single or first==last
         if last is not None:
@@ -489,7 +489,7 @@ class MovieExportSession(ExportSession):
 
     def __init__(self, fname, format='mov', first=1, last=None, fps=30, bitrate=None, loop=0, codec=HEVC, zoom=1.0, output=None, **rest):
         from ..gfx.profiles import Output, Profile, P3, SRGB
-        super(MovieExportSession, self).__init__()
+        super().__init__()
         self.first = first
         try:
             os.unlink(fname)
@@ -518,7 +518,7 @@ class MovieExportSession(ExportSession):
 
     def shutdown(self):
         self.failed = self.failed or self.discard_if_failed()
-        super(MovieExportSession, self).shutdown()
+        super().shutdown()
 
     def add(self, canvas, render=None):
         """Render the canvas and add it to the file"""

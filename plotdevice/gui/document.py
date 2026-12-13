@@ -29,7 +29,7 @@ class PlotDeviceDocument(NSDocument):
         self.source = None # string read in from file
         self.source_enc = 'utf-8' # or the contents of a coding: comment
         self.script = None # window controller
-        return super(PlotDeviceDocument,self).init()
+        return super().init()
 
     def makeWindowControllers(self):
         self.script = ScriptController.alloc().initWithWindowNibName_("PlotDeviceDocument")
@@ -54,7 +54,7 @@ class PlotDeviceDocument(NSDocument):
     #
     def setFileURL_(self, url):
         self.stationery = None
-        super(PlotDeviceDocument, self).setFileURL_(url)
+        super().setFileURL_(url)
         # make sure the vm knows about saved/renamed files
         if self.script and self.path:
             self.script.path = self.path
@@ -78,7 +78,7 @@ class PlotDeviceDocument(NSDocument):
     def updateChangeCount_(self, chg):
         # changes = {0:"NSChangeDone", 1:"NSChangeUndone", 2:"NSChangeCleared", 3:"NSChangeReadOtherContents", 4:"NSChangeAutosaved", 5:"NSChangeRedone", 256:"NSChangeDiscardable", }
         # print changes[chg]
-        super(PlotDeviceDocument, self).updateChangeCount_(chg)
+        super().updateChangeCount_(chg)
 
     ## Autosave & restoration on re-launch
 
@@ -87,12 +87,12 @@ class PlotDeviceDocument(NSDocument):
         return get_default('autosave')
 
     def encodeRestorableStateWithCoder_(self, coder):
-        super(PlotDeviceDocument, self).encodeRestorableStateWithCoder_(coder)
+        super().encodeRestorableStateWithCoder_(coder)
         if self.stationery and not self.undoManager().canUndo():
             coder.encodeObject_forKey_(self.stationery, "plotdevice:stationery")
 
     def restoreStateWithCoder_(self, coder):
-        super(PlotDeviceDocument, self).restoreStateWithCoder_(coder)
+        super().restoreStateWithCoder_(coder)
         self.stationery = coder.decodeObjectOfClass_forKey_(NSString, "plotdevice:stationery")
         if self.stationery:
             self.script.setStationery_(self.stationery)
@@ -174,7 +174,7 @@ class ScriptController(NSWindowController):
 
     def initWithWindowNibName_(self, nib):
         self._init_state()
-        return super(ScriptController, self).initWithWindowNibName_(nib)
+        return super().initWithWindowNibName_(nib)
 
     def _init_state(self):
         self.vm = Sandbox(self)
@@ -301,7 +301,7 @@ class ScriptController(NSWindowController):
                         break
                 it = it.superview()
             coder.encodeObject_forKey_(split_frames, "plotdevice:split_rects")
-        super(ScriptController, self).encodeRestorableStateWithCoder_(coder)
+        super().encodeRestorableStateWithCoder_(coder)
 
 
     def restoreStateWithCoder_(self, coder):
@@ -317,7 +317,7 @@ class ScriptController(NSWindowController):
                     if not split_frames:
                         break
                 it = it.superview()
-        super(ScriptController, self).restoreStateWithCoder_(coder)
+        super().restoreStateWithCoder_(coder)
 
     ## Window behavior
 

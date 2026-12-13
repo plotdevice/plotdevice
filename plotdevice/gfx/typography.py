@@ -16,7 +16,7 @@ _ctx = None
 __all__ = ("Family", "Font", "Stylesheet", )
 
 
-class Font(object):
+class Font:
     def __init__(self, *args, **kwargs):
 
         # handle the bootstrap case where we're initializing the ctx's font
@@ -230,7 +230,7 @@ class Font(object):
 LineLayout = namedtuple('Layout', ['align','leading','hyphenate','indent','margin','spacing'])
 class Layout(LineLayout):
     def __new__(cls, font):
-        self = super(Layout, cls).__new__(cls, *[getattr(font, k) for k in LineLayout._fields])
+        self = super().__new__(cls, *[getattr(font, k) for k in LineLayout._fields])
         return self
 
     def __enter__(self):
@@ -251,7 +251,7 @@ class Layout(LineLayout):
             raise DeviceError(unknown)
 
 
-class Family(object):
+class Family:
     def __init__(self, famname):
         if isinstance(famname, Font):
             famname = famname.family
@@ -336,11 +336,11 @@ class Family(object):
             if like:
                 nosuchzone = "Couldn't find any fonts matching %r with an encoding of %r" % (like, encoding)
             else:
-                nosuchzone = "Couldn't find any fonts with an encoding of %r, choose from: %r" % (encoding, regions.keys())
+                nosuchzone = "Couldn't find any fonts with an encoding of %r, choose from: %s" % (encoding, ', '.join(regions))
             raise DeviceError(nosuchzone)
 
 
-class Stylesheet(object):
+class Stylesheet:
     kwargs = StyleMixin.opts
 
     def __init__(self, styles=None):

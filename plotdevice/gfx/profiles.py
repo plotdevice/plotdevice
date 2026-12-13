@@ -28,7 +28,7 @@ SWOP = "swop"
 FOGRA39 = "fogra39"
 FOGRA47 = "fogra47"
 
-class Profile(object):
+class Profile:
     named = {} # key -> Profile, as colors= names it
 
     # system profiles, searched after the installed ones

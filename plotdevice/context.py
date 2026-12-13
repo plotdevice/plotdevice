@@ -24,7 +24,7 @@ PenStyle = namedtuple('PenStyle', ['nib', 'cap', 'join', 'dash'])
 GridUnits = namedtuple('GridUnits', ['unit', 'dpx', 'to_px', 'from_px'])
 
 ### NSGraphicsContext wrapper (whose methods are the business-end of the user-facing API) ###
-class Context(object):
+class Context:
     _state_vars = '_output', '_colormode', '_colorrange', '_colorspace', '_fillcolor', '_strokecolor', '_penstyle', '_font', '_effects', '_path', '_autoclosepath', '_grid', '_transform', '_transformmode', '_ccw', '_thetamode', '_transformstack', '_params', '_vars'
 
     def __init__(self, canvas=None, ns=None):
@@ -1481,7 +1481,7 @@ class Context(object):
         return img
 
     def imagesize(self, path, data=None):
-        """Legacy command. Equivalent to: measure(file(path))"""
+        """Legacy command. Equivalent to: measure(image=path)"""
         img = Image(path, data=data)
         return img.size
 
@@ -1690,13 +1690,13 @@ class Context(object):
         return self._thetamode
 
     def measure(self, obj=None, width=None, height=None, **kwargs):
-        """Returns a Size tuple for graphics objects, strings, or file objects
+        """Returns a Size tuple for graphics objects, strings, or image files
 
         When called with a string, the size will reflect the current font() settings
         and will layout the text using the optional `width` and `height` arguments.
 
-        If `obj` if a file() object, PlotDevice will treat it as an image file and
-        return its pixel dimensions.
+        If called with an `image` keyword argument, PlotDevice will treat it as the
+        path to an image file and return its pixel dimensions.
         """
         if isinstance(obj, str):
             obj = Text(obj, 0, 0, width, height, **kwargs)
@@ -1710,7 +1710,7 @@ class Context(object):
         elif isinstance(obj, Canvas):
             return obj.size
         else:
-            badtype = "measure() can only handle Text, Images, Beziers, and file() objects (got %s)"%type(obj)
+            badtype = "measure() can only handle strings, Text, Images, and Beziers (got %s)"%type(obj)
             raise DeviceError(badtype)
 
     ### Variables ###
@@ -1725,7 +1725,7 @@ class Context(object):
             self._ns[v.name] = v.value
 
 
-class PlotContext(object):
+class PlotContext:
     """Performs the setup/cleanup for a `with pen()/stroke()/fill()/color(mode,range)` block"""
     _statevars = dict(pen='_penstyle', stroke='_strokecolor', fill='_fillcolor',
                       mode='_colormode', range='_colorrange', space='_colorspace', auto='_autoplot')
