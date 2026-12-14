@@ -10,7 +10,7 @@ from ..lib.cocoa import *
 
 from plotdevice import DeviceError
 from .typography import *
-from .geometry import Transform, Region, Size, Point, Pair, IDENTITY, _pivot, _hull, _finite
+from .geometry import Transform, Region, Size, Point, Pair, IDENTITY, parse_frame, _pivot, _hull, _finite
 from .colors import Color, Pattern
 from .bezier import Bezier
 from .atoms import TransformMixin, ColorMixin, EffectsMixin, StyleMixin, FrameMixin, Grob
@@ -111,12 +111,11 @@ class Text(EffectsMixin, TransformMixin, FrameMixin, StyleMixin, Grob):
         if not any(o in kwargs for o in self.opts) and len(args):
             kwargs['str'], args = str(args[0]), args[1:]
 
-        # merge in any numlike positional args to define bounds
-        if args:
-            try:
-                self._frame._parse(args)
-            except:
-                raise DeviceError("Expected an x/y point (and optional width/height) but got %r" % (args,))
+        # use any remaining positional args & kwargs to define bounds
+        if isinstance(kwargs.get('width'), str):
+            del kwargs['width'] # a typeface width, which StyleMixin has already applied
+        for attr, val in parse_frame(args, kwargs).items():
+            setattr(self._frame, attr, val)
 
         # fontify the str/xml/src arg and store it in the TextBlock
         self.append(**{k:v for k,v in kwargs.items() if k in self.opts})

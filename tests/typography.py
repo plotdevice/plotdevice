@@ -198,6 +198,10 @@ class TypographyTests(PlotDeviceTestCase):
         made = text('hello plot device', 20, 40, plot=False)
         self.assertEqual((plot(made, width=90).frame.w, plot(made, width=90).font().face), (90, 'HelveticaNeue'))
         self.assertEqual(plot(made, width='condensed').font().face, 'HelveticaNeue-CondensedBold')
+
+        # keyword frame args override positional ones, in text() as in plot()
+        self.assertEqual(text('hello plot device', 20, 40, x=60, w=90, plot=False).frame, text('hello plot device', 60, 40, 90, plot=False).frame)
+        self.assertEqual(plot(made, 20, 40, x=60, w=90).frame, text('hello plot device', 60, 40, 90, plot=False).frame)
         red = plot(made, fill='red')
         self.assertEqual((tuple(red.fill.rgba), tuple(made.fill.rgba)), (tuple(Color('red').rgba), tuple(Color('black').rgba)))
         self.assertEqual(red.font('Georgia').family, 'Georgia') # still a method

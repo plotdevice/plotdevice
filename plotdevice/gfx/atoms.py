@@ -180,13 +180,7 @@ class FrameMixin(Grob):
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-
-        x, y = kwargs.get('x',0), kwargs.get('y',0)
-        h = kwargs.get('h',kwargs.get('height',None))
-        w = kwargs.get('w',kwargs.get('width',None))
-        if isinstance(w, str):
-            w = None # ignore width if it's passing a font style
-        self._frame = Region(x,y,w,h)
+        self._frame = Region(0, 0, None, None) # let subclasses call parse_frame() on their own
 
     @property
     def frame(self):

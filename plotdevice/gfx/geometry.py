@@ -276,48 +276,13 @@ class Region:
         self._origin = Point()
         self._size = Size()
 
-        # process the positional args
-        self._parse(args)
-
-        # allow kwargs to override
-        for k,v in kwargs.items():
-            if k not in Region.opts:
-                badarg = 'Valid args for Region are %s (not %r)' % ("/".join(Region.opts), k)
-                raise DeviceError(badarg)
-            setattr(self, k[0], v)
-
-    def _parse(self, coords):
-        """Look for a Point and Size (or at least a Point and width-val) in an arg array
-
-        Any valid coordinates found in the `coords` will be merged into the object's current
-        measurements. If invalid syntax was used, raises a DeviceError"""
-
-        # return immediately if there's nothing to do or everything's prepared
-        if coords:
-            if isinstance(coords[0], (Region, NSRect)):
-                self.origin, self.size = coords[0]
-                return
-
-            # plain x/y or x/y/w numbers can only match one pattern
-            plain_numbers = len(coords) in (2, 3) and all(type(c) in (int, float) for c in coords)
-            if plain_numbers and len(coords) == 2:
-                self.origin = parse_coords(coords, [Point])
-                return
-            if plain_numbers and len(coords) == 3:
-                self.origin, self.width = parse_coords(coords, [Point,float])
-                return
-
-            # try to unpack a full rect or at least an origin from the args
-            try:
-                self.origin, self.size = parse_coords(coords, [Point,Size])
-            except Exception as e_orig:
-                try:
-                    self.origin, self.width = parse_coords(coords, [Point,float])
-                except:
-                    try:
-                        self.origin = parse_coords(coords, [Point])
-                    except:
-                        raise e_orig
+        # process the positional args and let kwargs override them
+        frame = parse_frame(args, kwargs)
+        if kwargs:
+            badarg = 'Valid args for Region are %s (not %r)' % ("/".join(Region.opts), next(iter(kwargs)))
+            raise DeviceError(badarg)
+        for attr, val in frame.items():
+            setattr(self, attr, val)
 
     @trim_zeroes
     def __repr__(self):
@@ -509,8 +474,10 @@ def parse_coords(coords, types):
 
 def parse_frame(coords, kwargs=None):
     """Unpacks the x, y, width, & height given in an *args tuple and any kwargs into a dict, omitting the rest"""
-    unset = object() # tells an omitted dimension from an explicit None
+    unset = object() # distinguish an omitted dimension from an explicit None
     x = y = width = height = unset
+
+    # parse positional args
     if len(coords) == 1 and isinstance(coords[0], NSRect):
         coords = (Region(coords[0]),)
     plain_numbers = len(coords) in (2, 3) and all(type(c) in (int, float) for c in coords)

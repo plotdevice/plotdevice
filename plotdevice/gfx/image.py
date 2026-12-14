@@ -16,7 +16,7 @@ from plotdevice import DeviceError, free_threaded
 from ..util import _copy_attrs, autorelease
 from ..util.readers import get_http_session, last_modified
 from ..lib.io import MovieExportSession, ImageExportSession, HEVC, H264, PRORES
-from .geometry import Region, Size, Point, Transform, CENTER, IDENTITY, _pivot, _hull, _finite
+from .geometry import Region, Size, Point, Transform, CENTER, IDENTITY, parse_frame, _pivot, _hull, _finite
 from .atoms import TransformMixin, EffectsMixin, FrameMixin, Grob
 from .effects import Frob
 from .profiles import Output
@@ -95,14 +95,8 @@ class Image(EffectsMixin, TransformMixin, FrameMixin, Grob):
             # if working from an existing Image, inherit its bounds as the default
             for attr in ['x','y','width','height']:
                 setattr(self, attr, getattr(src, attr))
-        if args:
-            # override defaults with positional bounds args (if any)
-            self._frame._parse(args)
-        if kwargs:
-            # finally, let keyword args override the inherited & positional bounds
-            for k,v in kwargs.items():
-                if k in FrameMixin.opts:
-                    setattr(self, k, v)
+        # override defaults with positional bounds args, then keyword args
+        self._place(parse_frame(args, kwargs))
 
         # set a custom origin for CENTER-mode transforms
         if kwargs.get('center') is not None:
@@ -453,11 +447,7 @@ class Snapshot(Image):
                 nested.extend(grob.contents if isinstance(grob, Frob) else ())
         self._canvas = self._source # the canvas in the colors of the frame it's eventually drawn in
 
-        if coords:
-            self._frame._parse(coords)
-        for k, v in kwargs.items():
-            if k in FrameMixin.opts:
-                setattr(self, k, v)
+        self._place(parse_frame(coords, kwargs))
 
     def copy(self):
         clone = Snapshot.__new__(Snapshot)
