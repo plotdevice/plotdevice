@@ -28,10 +28,8 @@ class Hero:
         self.size = 5.0
 
     def draw(self):
-        x, y = self.origin
-        sz = self.size
         fill(0, 0, 0)
-        oval(x-sz, y-sz, sz*2, sz*2)
+        arc(self.origin, self.size)
 
 class Blob:
     """"The bad guys in the game. Avoid them!
@@ -184,7 +182,7 @@ def draw():
     else:
         t = time.time()-starttime
     # Draw the time
-    fontsize(12)
+    font(size=12)
     fill(0,0.6)
     rect(0,HEIGHT-STATUS_BAR_HEIGHT, WIDTH, STATUS_BAR_HEIGHT)
     fill(1)
@@ -196,4 +194,4 @@ def draw():
         if hero.size < 500:
             hero.size += 15.0
         fill(1)
-        text("GAME OVER", (WIDTH/2.0)-textwidth("game over")/2.0, HEIGHT/2)
+        text("GAME OVER", WIDTH/2, HEIGHT/2, align=CENTER)

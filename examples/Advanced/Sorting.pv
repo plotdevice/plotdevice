@@ -36,7 +36,9 @@ for grob in sorted_grobs:
     grob.stroke = (0.6 - t, 0.50)
     t += d
 
-# This is seriously hack-y, but you can replace the internal
-# grob list of the canvas with your own to change the Z-ordering.
-# Comment out this line to get a different effect:
-canvas._grobs = sorted_grobs
+# To change the Z-ordering, erase the canvas and add the grobs back in
+# sorted order. Using `live=True` re-adds the grobs themselves rather
+# than copies. Comment out these lines to get a different effect:
+clear()
+for grob in sorted_grobs:
+    plot(grob, live=True)

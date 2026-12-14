@@ -8,7 +8,7 @@ size(500, 500)
 # canvas instead of from the center of an object (which is the default).
 transform(CORNER)
 
-font('Gill Sans', 72)
+font('Gill Sans', 'extra bold', 72)
 
 for i in range(600):
     # At the beginning of the loop, start a new transform() context.

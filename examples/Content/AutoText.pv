@@ -17,6 +17,6 @@ txt = autotext("https://plotdevice.io/data/kant.xml")
 #txt = autotext("https://plotdevice.io/data/insults.xml")
 
 font("Times", 12)
-lineheight(1.7)
+layout(leading=1.7)
 
 text(txt, 25, 30, width=320, height=450)

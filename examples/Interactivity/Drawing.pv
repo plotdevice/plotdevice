@@ -2,8 +2,8 @@
 
 Each time you move the mouse, a new point is stored in a list of points.
 The draw method first transforms this list (to get a mutated line),
-then draws the points in this list. We use findpath to find a path
-"through" the list of points.
+then draws the points in this list. We use `bezier([...], smooth=True)`
+to find a path "through" the list of points.
 """
 
 size(500, 500)
@@ -29,7 +29,7 @@ def draw():
     # position is different from the previous one.
     # You can append "and mousedown" to the if statement to only draw points when
     # you hold down the mouse button. If you do, try clicking to get lines.
-    if MOUSEX != px and MOUSEY != py:
+    if MOUSEX != px or MOUSEY != py:
         pointlist.append(Point(MOUSEX, MOUSEY))
         px, py = MOUSEX, MOUSEY
 
@@ -46,10 +46,9 @@ def draw():
 
     # If there are points in the list...
     if len(pointlist) > 0:
-        # ...draw them. We use the new findpath function to find a path
-        # that goes through the list of points. The curvature defines
-        # whether the path is rounded (1.0) or straight (0.0).
-        drawpath(findpath(pointlist, curvature=1.0))
+        # ...draw them. We use the `smooth` option to draw a continuous curve that
+        # goes through the list of points
+        bezier(pointlist, smooth=True)
 
 
 def transform_point(pt, index, total_length):

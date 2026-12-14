@@ -4,7 +4,7 @@ Using a text path to position other primitives.
 In addition to using the text() command to draw type immediately, you
 can call textpath() to trace the text's outline into a Bezier path (without
 adding it to the canvas). The Bezier can be manipulated or, as demonstrated
-# here, queried using its .contains() method.
+here, queried using its .contains() method.
 """
 
 size(550, 140)

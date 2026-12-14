@@ -29,5 +29,5 @@ for x, y in grid(10,10, gridSize, gridSize):
     deltaX = (random()-0.5)*10
     deltaY = (random()-0.5)*10
     deltaS = (random()-0.5)*200
-    arc(x+deltaX, y+deltaY,deltaS/2.0)
+    arc(x+deltaX, y+deltaY, deltaS/2.0)
     c += 0.01

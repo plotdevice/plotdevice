@@ -16,7 +16,7 @@ def rand_txt():
 font("arial", "black")
 
 # Define some colors.
-colormode(HSV)
+color(mode=HSV)
 white = color(1,1,1,0.8)
 black = color(0,0,0,0.8)
 red = color(random(),0,0.2,0.8)

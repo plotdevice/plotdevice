@@ -26,24 +26,23 @@ dy = width/(pi / 2)
 # at the end of the indented block.
 with bezier(x, y):
     # Calculate the control points.
-    cp1 = (x, y + dy)
-    cp2 = (x + width, y + dy)
-    # Draw the curve. The first four parameters are the coordinates
-    # of the two control curves; the last two parameters are
-    # the coordinates of the destination point.
-    curveto(cp1[0], cp1[1], cp2[0], cp2[1], x + width, y)
+    cp1 = Point(x, y + dy)
+    cp2 = Point(x + width, y + dy)
+    # Draw the curve. The first two parameters are the control
+    # points; the last one is the destination point.
+    curveto(cp1, cp2, (x + width, y))
 
 # To demonstrate where the control points actually are,
 # we draw them using lines.
 # The first control point starts at the x,y position.
 stroke(0, .2)
-line(x, y, cp1[0], cp1[1])
+line((x, y), cp1)
 # The second control point is the ending point.
-line(x + width, y, cp2[0], cp2[1])
+line((x + width, y), cp2)
 
 # To liven things up just a little bit, little ovals are
 # drawn in red on the position of the control points.
 nostroke()
 fill(1,0,0)
-arc(cp1[0], cp1[1], 2)
-arc(cp2[0], cp2[1], 2)
+arc(cp1, 2)
+arc(cp2, 2)

@@ -6,13 +6,7 @@ a certain distance from each other.
 """
 
 size(600, 207)
-background(0.3,0,0.2)
-
-# This utility function calculates the length between points.
-# It's just the standard Pythagorean algorithm.
-def calc_length(x1, y1, x2, y2):
-    from math import sqrt, pow
-    return sqrt(pow(x2-x1, 2) + pow(y2-y1, 2))
+background(0.1, 0.2, 0.3)
 
 # First, create a textpath that we will use further on.
 font(150)
@@ -57,7 +51,7 @@ for contour in path.contours:
         length = float("inf")
         while length > maxdist:
             pt2  = choice(path_points)
-            length = calc_length(pt1.x, pt1.y, pt2.x, pt2.y)
+            length = pt1.distance(pt2)
 
         # Once we've found a second point, draw it. Try increasing the mutation parameter
         # to add a bit of randomness to the position of the line.

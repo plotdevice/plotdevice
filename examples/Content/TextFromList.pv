@@ -29,12 +29,13 @@ for i in range(100):
     translate(random(-100,100),random(-100,100))
 
     # Save the current transformation. It's a good idea
-    # to do this in the beginning of a loop. End the
-    # loop with a pop.
+    # to do this in the beginning of a loop. The previous
+    # transformation state will be restored at the end of the
+    # indented block of commands.
     with transform():
         # Rotate in increments of 45 degrees.
         rotate(-random(5)*45)
-        fontsize(random(800))
+        font(size=random(800))
         fill(choice((white,black,red)))
 
         # Half the time, change the text to lowercase.

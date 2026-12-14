@@ -1,0 +1,39 @@
+"""
+Drifting spotlights and clipping masks
+"""
+
+from math import sin, cos
+
+SPOTLIGHTS = 4 # how many to draw
+RADIUS = 100 # how big is each one
+
+size(420, 560)
+speed(60)
+
+def draw():
+    background('#122')
+
+    # build up a path with multiple circles in drifting locations
+    with bezier() as spots:
+        for i in range(SPOTLIGHTS):
+            # add each new dot to the path
+            arc(
+                WIDTH/2  +  WIDTH/1.3 * sin((FRAME - 200*i) / (50.0  + i*20) ),
+                HEIGHT/2 + HEIGHT/1.3 * cos((FRAME - 100*i) / (100.0 + i*10) ),
+                RADIUS, plot=False
+            )
+
+    # Draw stripes outside of the spotlights
+    with mask(spots):
+        stroke('goldenrod')
+        pen(3)
+        for i in range(-int(HEIGHT), WIDTH, 24):
+            line(i + FRAME % 24, 0, dx=HEIGHT, dy=HEIGHT)
+
+    # Draw dots inside the spotlights
+    with clip(spots):
+        nostroke()
+        fill('steelblue')
+        for gx in range(0, WIDTH, 30):
+            for gy in range(0, HEIGHT, 30):
+                arc(gx + (FRAME % 30), gy, 4)

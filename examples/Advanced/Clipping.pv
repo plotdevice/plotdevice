@@ -13,13 +13,11 @@ size(300,300)
 # Transformation commands can have an effect on the clipped path, the
 # drawing that occurs within the clipping mask, or both. In this case
 # we only want our arrow-shaped mask to be rotated (not its contents).
-# So we'll generate its Bezier inside a `with rotate' block.
+# So we'll generate its Bezier inside a `with bezier()' block.
 
-# Rotate the arrow to let it point down.
-with rotate(90):
-    # The last parameter instructs the command to return the arrow shape
-    # as a Bezier object rather than drawing it to the canvas.
-    p = arrow(250, 100, 200, plot=False)
+with bezier() as p:
+    rotate(90) # rotate so the arrow points downward
+    arrow(150, 200, 200) # set the arrowhead location and size
 
 # Beziers have a particularly useful property called `bounds` that returns
 # the dimensions of the "bounding box". We'll use these coordinates to
@@ -29,13 +27,13 @@ with rotate(90):
 # All drawing commands inside of the `with clip()' block are clipped
 # according to the given path (in this case the arrow we just defined).
 with clip(p):
-    # draw 200 randomly-rotated lines (actually rectangles with a height of 1)
+    # draw 400 randomly-rotated lines (actually rectangles with a height of 2)
     # positioned within the bounds of the clipping mask
     for i in range(400):
-        fill(random(), random(), 0, random())
+        fill(random(), random(), 0, random(.25, 1))
         s = random(30, 120)
         with rotate(-random(45, 135)):
-            rect(x+random(w)-s/2, y+random(h), s, 1)
+            rect(x+random(w)-s/2, y+random(h), s, 2)
 
 # ---- Clipping with Text ---- #
 
@@ -46,7 +44,7 @@ with clip(p):
 
 # Set the font. Note that all state operations work as expected for the
 # textpath() command just as they would with text()
-font("Didot", "bold", 72)
+font("Avenir Next", "heavy", 72)
 align(CENTER)
 
 # Return a path that can be used for clipping. Textpaths never draw on screen.
@@ -57,7 +55,7 @@ p = textpath("Stencil", WIDTH/2, 270)
 
 # use the text's boundaries as a clipping mask
 with clip(p):
-    # Draw 200 rects of a random size and position them within the bounds
+    # Draw 200 dots of a random size and position them within the bounds
     for i in range(200):
         fill(random(), 0.7, 0, random())
         s = random(20)

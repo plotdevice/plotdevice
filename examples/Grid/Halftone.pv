@@ -1,0 +1,18 @@
+"""
+A grid of varying circles.
+
+Each circle is randomly enlarged or shrunk a bit,
+so it looks like a super-enlarged halftone image.
+"""
+
+size(600, 600)
+
+# Create a grid of 20 by 20. Each row and column is 30 points.
+for x, y in grid(20,20, 30,30):
+    # Scale each element between 20% and 120% of its original size
+    # and draw the smaller dots lighter than the larger ones
+    factor = random(0.2, 1.2)
+    with scale(factor), fill(.8 - factor/2):
+      # Draw an oval that is a little bit smaller than the row and
+      # column width.
+      oval(x, y, 28, 28)
