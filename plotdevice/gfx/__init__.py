@@ -178,18 +178,29 @@ _render_lock = RenderLock()
 
 # pool the submodules' __all__ namespaces into our own
 from . import atoms, effects, colors, text, typography, bezier, image, geometry
-modules = atoms, effects, colors, text, typography, bezier, image, geometry
-ns = {}
-for module in modules:
-  ns.update( (a,getattr(module,a)) for a in module.__all__  )
-globals().update(ns)
-__all__ = list(ns.keys())
+from .atoms import *
+from .effects import *
+from .colors import *
+from .text import *
+from .typography import *
+from .bezier import *
+from .image import *
+from .geometry import *
+__all__ = []
+__all__ += atoms.__all__
+__all__ += effects.__all__
+__all__ += colors.__all__
+__all__ += text.__all__
+__all__ += typography.__all__
+__all__ += bezier.__all__
+__all__ += image.__all__
+__all__ += geometry.__all__
 
 # called by a Context to do the dependency injection™
 def bind(ctx):
   global _ctx
   _ctx = ctx
-  for module in modules:
+  for module in atoms, effects, colors, text, typography, bezier, image, geometry:
     # all of the gfx.* submodules refer to a global called _ctx to access the
     # parent context. before a user script is interpreted, the sandbox resets the
     # context which calls this method as a side-effect.
