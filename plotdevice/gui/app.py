@@ -114,7 +114,8 @@ class PlotDeviceAppDelegate(NSObject):
         sparkle_path = bundle_path(fmwk='Sparkle')
         if os.path.exists(sparkle_path):
             objc.loadBundle('Sparkle', globals(), bundle_path=sparkle_path)
-            self.sparkle = objc.lookUpClass('SUUpdater').sharedUpdater()
+            Updater = objc.lookUpClass('SPUStandardUpdaterController')
+            self.sparkle = Updater.alloc().initWithStartingUpdater_updaterDelegate_userDriverDelegate_(True, None, None)
             self.updatesMenu.setTarget_(self.sparkle)
             self.updatesMenu.setAction_("checkForUpdates:")
             self.updatesMenu.setHidden_(False)

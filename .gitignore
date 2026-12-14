@@ -18,6 +18,7 @@ deps/local
 # external dependencies
 deps/frameworks/*.framework
 deps/frameworks/*.framework.pkg
+deps/frameworks/sparkle-bin
 deps/extensions/svg/SwiftDraw*
 deps/extensions/clipper2/*.o
 

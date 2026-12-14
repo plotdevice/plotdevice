@@ -204,12 +204,10 @@ class PlotDevicePreferencesController(NSWindowController):
         self.checkFonts()
 
     def checkUpdater(self):
-        sparkle_path = bundle_path(fmwk='Sparkle')
-        if os.path.exists(sparkle_path):
-            # if this is a sparkle build, hook the ui elements up to the sharedUpdater
-            objc.loadBundle('Sparkle', globals(), bundle_path=sparkle_path)
-            sparkle = objc.lookUpClass('SUUpdater').sharedUpdater()
-            self.updateDaily.bind_toObject_withKeyPath_options_('value', sparkle, "automaticallyChecksForUpdates", None)
+        sparkle = NSApp().delegate().sparkle
+        if sparkle:
+            # if this is a sparkle build, hook the ui elements up to the app's updater
+            self.updateDaily.bind_toObject_withKeyPath_options_('value', sparkle, "updater.automaticallyChecksForUpdates", None)
             self.updateNow.setTarget_(sparkle)
             self.updateNow.setAction_("checkForUpdates:")
         else:

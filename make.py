@@ -21,7 +21,8 @@ sys.path.insert(0, ROOT)
 is_framework = realpath(sys.executable).startswith(join(ROOT, 'deps/frameworks', ''))
 
 APP_NAME = 'PlotDevice'
-SPARKLE_VERSION = '2.1.0'
+SPARKLE_VERSION = '2.9.6' # the last release supporting macOS 11
+SPARKLE_PUBLIC_KEY = '5zC8ra0z+Qwf1DaDi/dqPbwv82xuVQcNkoWb/tOh5Vo=' # EdDSA, with the private key in the login keychain
 SPARKLE_URL = 'https://github.com/sparkle-project/Sparkle/releases/download/%(v)s/Sparkle-%(v)s.tar.xz' % {'v': SPARKLE_VERSION}
 
 ## Helpers ##
@@ -288,18 +289,26 @@ def cmd_dist(args):
         CFBundleVersion=last_commit(),
         CFBundleShortVersionString=VERSION,
         SUFeedURL='https://plotdevice.io/app.xml',
-        SUEnableSystemProfiling='YES'
+        SUEnableSystemProfiling='YES',
+        SUPublicEDKey=SPARKLE_PUBLIC_KEY
     )
 
     # download Sparkle (if necessary) and copy it into the bundle
     ORIG = 'deps/frameworks/Sparkle.framework'
     SPARKLE = join(APP, 'Contents/Frameworks/Sparkle.framework')
     if not exists(ORIG):
-        os.makedirs(dirname(ORIG), exist_ok=True)
         print("Downloading Sparkle.framework")
-        os.system('curl -L -# %s | xz -dc | tar xf - -C %s %s' % (SPARKLE_URL, dirname(ORIG), basename(ORIG)))
+        with tempfile.TemporaryDirectory() as tmp:
+            tarball = join(tmp, basename(SPARKLE_URL))
+            spawn(['curl', '-L', '-#', '--fail', '-o', tarball, SPARKLE_URL])
+            # keep sparkle's command line tools in deps/frameworks/sparkle-bin
+            spawn(['tar', 'xf', tarball, '-C', dirname(ORIG), '-s', r',^\./bin,./sparkle-bin,', './' + basename(ORIG), './bin'])
     os.makedirs(dirname(SPARKLE), exist_ok=True)
     spawn(['ditto', ORIG, SPARKLE])
+
+    # drop the sandbox-only xpc services
+    rmtree(join(SPARKLE, 'Versions/B/XPCServices'))
+    os.unlink(join(SPARKLE, 'XPCServices'))
 
     # code-sign the app and embedded frameworks, then verify
     def codesign(root, name=None, exec_=False, entitlement=False):
@@ -329,7 +338,8 @@ def cmd_dist(args):
         codesign('%s/Versions/Current/Resources/Python.app' % PYTHON, entitlement=True)
         codesign(PYTHON)
 
-    codesign('%s/Versions/Current/Updater.app' % SPARKLE)
+    codesign('%s/Versions/B/Autoupdate' % SPARKLE)
+    codesign('%s/Versions/B/Updater.app' % SPARKLE)
     codesign(SPARKLE)
 
     codesign(APP, entitlement=True)
@@ -343,11 +353,14 @@ def cmd_dist(args):
     spawn(['xcrun', 'stapler', 'staple', APP])
     spawn(['ditto', '-ck', '--keepParent', APP, ZIP])
 
+    # sign the final zip so sparkle will accept it as an update
+    signed = run(['deps/frameworks/sparkle-bin/sign_update', '-p', ZIP], check=True, capture_output=True, text=True)
+
     # write out the release metadata for plotdevice-site to consume/merge
     with open('dist/release.json', 'w') as f:
         release = dict(zipfile=basename(ZIP), bytes=getsize(ZIP),
                         version=VERSION, revision=last_commit(),
-                        timestamp=timestamp())
+                        timestamp=timestamp(), edSignature=signed.stdout.strip())
         json.dump(release, f)
 
     print("\nBuilt PlotDevice.app, %s, and release.json in ./dist" % basename(ZIP))
