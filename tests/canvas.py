@@ -166,10 +166,13 @@ class FrameTests(PlotDeviceTestCase):
         self.assertEqual(plotted.alpha, .3)
         self.assertEqual(tuple(plotted.transform.matrix), tuple(img.transform.matrix))
 
-        # a None dimension unbounds it, as in image()
+        # a lone width or height scales proportionally, as with a path
         img.height = 20
         self.assertIsNone(plot(img, 10, 10, 30, None).height)
-        self.assertEqual(plot(img, 10, 10, 30).height, 20)
+        self.assertIsNone(plot(img, 10, 10, 30).height)
+        self.assertIsNone(plot(img, height=50).width)
+        self.assertIsNone(image(img, 10, 10, 30, plot=False).height)
+        self.assertEqual(tuple(plot(img, 10, 10, 30, 40).frame.size), (30, 40))
         with self.assertRaises(DeviceError):
             plot(img, width='condensed')
 

@@ -271,6 +271,12 @@ class Image(EffectsMixin, TransformMixin, FrameMixin, Grob):
             factor = dim/src_dim
         return factor
 
+    def _place(self, frame):
+        # a lone width or height scales proportionally (by implictly setting the other to None)
+        if ('width' in frame) != ('height' in frame):
+            frame = {'width': None, 'height': None, **frame}
+        super()._place(frame)
+
     def _get_center(self):
         """The origin point for CENTER-mode transforms (set it to None to use the middle of the bounds rect)"""
         if self._center is not None:
