@@ -1494,6 +1494,11 @@ class DrawingTests(PlotDeviceTestCase):
         path = findpath(points)
         drawpath(path)
 
+        # straight paths have a segment between each pair of points, and none before the first
+        elements = [(MOVETO, (10, 10)), (LINETO, (90, 90)), (LINETO, (350, 200))]
+        for straight in (findpath(points, curvature=0), Bezier(points)):
+            self.assertEqual([(el.cmd, (el.x, el.y)) for el in straight], elements)
+
     @reference('drawing/fill.png')
     def test_fill(self):
         # ref/Line+Color/commands/fill()

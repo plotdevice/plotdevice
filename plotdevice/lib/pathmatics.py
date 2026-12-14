@@ -491,7 +491,7 @@ def findpath(points, curvature=1.0):
     if curvature == 0:
         path = Bezier(None)
         path.moveto(points[0].x, points[0].y)
-        for i in range(len(points)):
+        for i in range(1, len(points)):
             path.lineto(points[i].x, points[i].y)
         return path
 
