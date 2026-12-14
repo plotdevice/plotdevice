@@ -18,7 +18,7 @@ Examples:
 
   Pass arguments to the script (after `--` they can start with a dash):
     python3 -m plotdevice script.pv --args red 12
-    python3 -m plotdevice script.pv -- --color red -v
+    python3 -m plotdevice script.pv -- --accent red -v
 
 Animation Examples:
   Create a 5 second long H.265 video at 2 megabits/sec:
@@ -44,10 +44,14 @@ def main():
   import plotdevice
   from .run.console import run
 
+  examples = sys.modules[__name__].__doc__
+  if not plotdevice.in_bundle:
+    examples = examples.split('Installing Libraries:')[0] # --install is app-only
+
   parser = argparse.ArgumentParser(
     add_help=False,
     description="Run PlotDevice scripts in a window or export graphics to a document (pdf/eps), image (png/jpg/heic/gif/tiff), or movie (mov/mp4/gif).",
-    epilog=sys.modules[__name__].__doc__,
+    epilog=examples,
     formatter_class=argparse.RawDescriptionHelpFormatter,
     prog=os.environ.pop('_p_l_o_t_d_e_v_i_c_e_', 'python3 -m plotdevice')
   )
@@ -59,7 +63,7 @@ def main():
   if plotdevice.in_bundle:
     o.add_argument('-t', '--free-threaded', action='store_true', help='run the script with the app’s free-threaded Python (with the GIL off unless PYTHON_GIL=1)')
   o.add_argument('--virtualenv', metavar='PATH', help='path to virtualenv whose libraries you want to use (this should point to the top-level virtualenv directory; a folder containing a lib/python3.x/site-packages subdirectory)')
-  o.add_argument('--frames', metavar='N or M-N', help='number of frames to render or a range specifying the first and last frames (default "1-")')
+  o.add_argument('--frames', metavar='N or M-N', help='number of frames to render or a range specifying the first and last frames (default "1-150")')
   o.add_argument('--fps', metavar='N', default=30, type=int, help='frames per second in exported video (default 30)')
   o.add_argument('--rate', metavar='N', default=None, type=float, dest='bitrate', help='bitrate in megabits per second (video only; picked from the canvas size by default)')
   o.add_argument('--codec', metavar='NAME', default='hevc', choices=('hevc', 'h264', 'prores'), help='codec for an exported video: hevc (default), h264, or prores (ProRes 4444, for editing elsewhere)')
@@ -71,14 +75,15 @@ def main():
   x = parser.add_argument_group("Export Options")
   x.add_argument('--export', '-o', metavar='FILE', help='a destination filename ending in pdf, eps, png, tiff, jpg, heic, gif, mov, or mp4')
   x.add_argument('--zoom', metavar='PERCENT', type=int, help='scale of the output image or movie (100 = regular size); an image\'s can also be given by a filename ending in @2x/@3x/etc')
-  x.add_argument('--colors', metavar='NAME', help='the color profile used for exports: p3 (the default), srgb, rec709, rec2020, cmyk, gracol, gracol_uncoated, swop, fogra39, fogra47, or the path to an .icc profile')
+  x.add_argument('--colors', metavar='PROFILE', help='the color profile used for exports: p3 (the default), srgb, rec709, rec2020, cmyk, gracol, gracol_uncoated, swop, fogra39, fogra47, or the path to an .icc profile')
   x.add_argument('--cmyk', action='store_const', const=True, default=False, help='deprecated (equivalent to: --colors cmyk)')
 
   i = parser.add_argument_group("PlotDevice Script File", None)
   i.add_argument('script', help='the python script to be rendered')
 
-  p = parser.add_argument_group("Installing Packages")
-  p.add_argument('--install', nargs='*', default=[], metavar='package', help="Use `pip` to download libraries into the ~/Library/Application Support/PlotDevice directory, making them `import`-able in the application and by scripts run from the command line")
+  if plotdevice.in_bundle:
+    p = parser.add_argument_group("Installing Packages")
+    p.add_argument('--install', nargs='*', default=[], metavar='package', help="Use `pip` to download libraries into the ~/Library/Application Support/PlotDevice directory, making them `import`-able in the application and by scripts run from the command line")
 
 
   installing = sys.argv[1:2] == ['--install'] or sys.argv[1:3] in (['-t', '--install'], ['--free-threaded', '--install'])
@@ -185,7 +190,7 @@ def main():
     except DeviceError as e:
       parser.exit(1, 'bad argument [--colors]\n%s\n' % e)
 
-  if opts.install:
+  if plotdevice.in_bundle and opts.install:
     print("The --install option must be used on its own, not in combination with other flags")
     sys.exit(1)
 

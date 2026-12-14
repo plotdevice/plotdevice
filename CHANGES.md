@@ -1,25 +1,85 @@
-PlotDevice 1.1.0
-----------------
+PlotDevice 2.0.0rc1 (20 Dec 2026)
+---------------------------------
+
+##### New Features
+
+###### Wide-gamut color
+* Colors are now Display P3 by default and exports are tagged with their [color space](https://plotdevice.io/tut/Color#color-management) to match what's displayed on screen. Likewise, wide-gamut images are no longer clipped to sRGB when loaded.
+* [`color()`](https://plotdevice.io/ref/Line+Color#color()) accepts a `space` argument (`P3` or `SRGB`) that can be set globally, scoped with `with`, or applied to a single color, and [Color](https://plotdevice.io/ref/Line+Color#Color) objects have a settable `space` property that converts their components
+* [`export()`](https://plotdevice.io/ref/Canvas#export()), `canvas.save()`, and the command line tool's `--colors` option now accept an output color space of: `P3` (the default), `SRGB`, `REC709` or `REC2020` (for movies), generic `CMYK`, a press preset (`GRACOL`, `GRACOL_UNCOATED`, `SWOP`, `FOGRA39`, and `FOGRA47`), or an `.icc` profile
+* [`fill()`](https://plotdevice.io/ref/Line+Color#fill()), [`stroke()`](https://plotdevice.io/ref/Line+Color#stroke()), and [`background()`](https://plotdevice.io/ref/Canvas#background()) accept [`color()`](https://plotdevice.io/ref/Line+Color#color())'s `mode`, `range`, and `space` arguments, and components can fall outside 0–1 to represent 'out of gamut' colors
+* Press exports keep CMYK colors' values as written, convert RGB colors into the press's gamut, and write PDFs as PDF/X-4 with embedded profile data
+* The new View → Proof Colors menu provides an on-screen preview in a given CMYK or RGB space and can simulate several forms of color blindness
+
+###### Drawing
+* New [Bezier](https://plotdevice.io/ref/Drawing#Bezier) methods: [`trace()`](https://plotdevice.io/tut/Bezier_Paths#trace()) (stroke to outline), [`inset()`](https://plotdevice.io/tut/Bezier_Paths#inset()), and [`simplify()`](https://plotdevice.io/tut/Bezier_Paths#simplify()), plus a new `area` property, and `start`/`end` arguments for [`points()`](https://plotdevice.io/tut/Bezier_Paths#points())
+* [Beziers](https://plotdevice.io/ref/Drawing#Bezier) have settable `anchor` and `center` properties: `anchor` is the point that `x`/`y` and `plot(path, x, y)` position, and `center` is the pivot point for `CENTER`-mode transforms.
+  * `center` can now be set on [Text](https://plotdevice.io/ref/Typography#Text) and [Image](https://plotdevice.io/ref/Drawing#Image) objects too (assign it to `None` to restore the default), and all drawing commands now accept a `center` keyword argument
+* [`plot()`](https://plotdevice.io/ref/Canvas#plot()) and [`bezier()`](https://plotdevice.io/ref/Drawing#bezier()) now accept optional `x`, `y`, `width`, and `height` arguments
+* [`plot()`](https://plotdevice.io/ref/Canvas#plot()) accepts [`text()`](https://plotdevice.io/ref/Primitives#text())'s keyword arguments, so a Text object can be restyled (e.g., `plot(t, fill='red', size=30)`) or typeset with a new string in the same style and layout (`plot(t, str='...')`)
+* [`pattern()`](https://plotdevice.io/ref/Line+Color#pattern()) now makes repeating raster or vector tiles from an Image, Bezier, or block of drawing commands (via `with pattern()`) and can be set as a [`fill()`](https://plotdevice.io/ref/Line+Color#fill()), [`stroke()`](https://plotdevice.io/ref/Line+Color#stroke()), or [`background()`](https://plotdevice.io/ref/Canvas#background()). [Pattern](https://plotdevice.io/ref/Line+Color#Pattern) objects now have chainable transform methods.
+* [`clip()`](https://plotdevice.io/ref/Compositing#clip()) and [`mask()`](https://plotdevice.io/ref/Compositing#mask()) now accept `channel='outline'` to use a vector image's shapes as the stencil rather than rasterizing it
+
+###### Video
+* Movies can now be exported using the [ProRes 4444](https://plotdevice.io/ref/Misc#codecs) (preserving transparency), H.265, or H.264 codec and saved as `.mp4` or `.mov` files
+* Exports now automatically choose an appropriate bitrate and can be scaled to a `zoom` factor
+
+##### Performance Optimizations
+* Each app window renders in its own thread, keeping the UI responsive even during heavy animations
+* Animations use hardware vblanks to schedule redraws, allowing for frames to be synced to the display rate
+* Zooming is now hardware accelerated and only the visible region is rendered, so time and memory use no longer increase with zoom level
+* Large canvases are drawn as cached tiles rather than a single bitmap
+* Significantly faster shape and path drawing (2–8×), typesetting (2×), image drawing (2×), and video rendering (1.5×) thanks to removal of buffer copying, streamlined Python→AppKit marshalling, and new Clipper2-based Bezier operations.
+* `import plotdevice` startup time is 4× faster
+
 
 ##### Misc. Improvements
-* Upgraded bundled Python to 3.14 in app
-* Added precompiled wheels for module installs (supporting Python 3.9–3.14)
-* No longer requires Xcode command line tools in order to install
-* `plotdevice` command's exit code now reflects script errors
-* Added support for running under `uv`
-* Editor now uses a `WKWebView` (replacing the deprecated `WebView`)
-* Added new default editor theme
-* New app icon should avoid "squircle jail" on macOS 26+
+* The app bundles a [free-threaded](https://docs.python.org/3/howto/free-threading-python.html) build of Python 3.15 (selected in Settings or with `plotdevice -t`), allowing it to render frames in parallel with the GIL disabled
+* Module installs use precompiled wheels (Python 3.9–3.15), no longer requiring the Xcode command line tools, and run under `uv`
+* The app's editor has been upgraded to Ace 1.44.0 and now has documentation tooltips and user manual links for hovered commands, a new default theme, and improved syntax highlighting
+* Upgraded the SVG renderer to [SwiftDraw](https://github.com/swhitty/SwiftDraw) 0.21, adding support for radial gradients, `<style>` elements, and `currentColor`
+* The `plotdevice` command passes arguments after `--` to the user script's `sys.argv` and now sets its exit code to signal errors
+* [`size()`](https://plotdevice.io/ref/Canvas#size()) with a single dimension makes a square canvas
+* All [`stylesheet()`](https://plotdevice.io/ref/Typography#stylesheet()) rules can now be removed at once with `stylesheet(all, None)`
+* Full ovals and circles now close their paths, so stroke caps no longer create a seam
+* [`choice()`](https://plotdevice.io/ref/Misc#choice()), [`ordered()`](https://plotdevice.io/ref/Misc#ordered()), and [`shuffled()`](https://plotdevice.io/ref/Misc#shuffled()) accept sets, dictionaries, and dictionary views like `d.keys()`
+* ⇧⌘C copies the visible frame rather than re-running the script
 
 ##### Bugfixes
-* `ordered()` now works correctly and no longer causes the `Advanced/Sorting.pv` example to crash
-* `Text.flow()` will now invoke user-provided callbacks to determine layout of multi-column runs
-* Command line tool now parses `{4}`-style padded number blocks in exported filenames correctly
-* Silenced a console error by fixing `super()` use in command line tool
-* Restorable state in the app now uses the newer 'secure' api
+* [Boolean path operations](https://plotdevice.io/tut/Bezier_Paths#boolean-ops) now set their `flatness` to a tighter default (so curves no longer look faceted when using non-`px` units) and correctly honor both paths' transforms
+* [`image()`](https://plotdevice.io/ref/Primitives#image())'s `alpha` is no longer applied twice
+* Long animations no longer leak memory, and repeatedly calling `canvas.save()` in a loop no longer holds every frame in memory
+* `text(src=...)` correctly reads plain-text, HTML, and RTF files again
+* `font(face=...)` will take precedence over style-based args and select the named font file
+* [`font()`](https://plotdevice.io/ref/Typography#font()) now correctly distinguishes [weight names](https://plotdevice.io/ref/Typography#font(weight)) from family names when both are passed as positional arguments, and falls back to the nearest weight using CSS's logic
+* `font(tracking=None)` reverts to the font's built-in tracking (rather than `0`)
+* The [`stylesheet()`](https://plotdevice.io/ref/Typography#stylesheet()) is no longer reset at the beginning of every frame (or by `clear(all)`), so style definitions can now live at the module level or in `setup()`
+* [`Text.flow()`](https://plotdevice.io/ref/Typography#Text.flow()) callbacks are now triggered correctly and each new block inherits the previous one's dimensions
+* Using non-`px` canvas units no longer incorrectly positions [Gradients](https://plotdevice.io/ref/Line+Color#Gradient), transformed [`with bezier()`](https://plotdevice.io/ref/Drawing#bezier()) blocks, or [Text](https://plotdevice.io/ref/Typography#Text) bounds
+* Bitmap-based [Patterns](https://plotdevice.io/ref/Line+Color#Pattern) no longer show seams between tiles or tear on antialiased edges
+* GIF exports with a zoom > 100% no longer crop to the unscaled image size
+* [Point](https://plotdevice.io/ref/Transform#Point), [Size](https://plotdevice.io/ref/Transform#Size), [Region](https://plotdevice.io/ref/Transform#Region), and canvas-unit math now works correctly (e.g., dividing by a Point, comparing `px` to `cm` units, transforming rotated [Regions](https://plotdevice.io/ref/Transform#Region)), and [`reflect()`](https://plotdevice.io/ref/Transform#Point-methods)'s angle uses the units chosen by [`geometry()`](https://plotdevice.io/ref/Canvas#geometry())
+* The command line tool's `--virtualenv` option works again, and the `FRAME` constant is now correctly set when a range like `--frames 3-5` is used (rather than always counting up from `1`)
+* Removing a [`var()`](https://plotdevice.io/ref/Misc#var()), changing its type, or zooming before the first render no longer crashes the app
+* Video exports no longer allow invalid odd-numbered dimensions that corrupt the output, and encoder failures are now reported
+* [Shadow](https://plotdevice.io/ref/Compositing#shadow()) blur and offset now scale with the canvas's zoom level
 
-PlotDevice 1.0.0
------------------
+##### Breaking Changes
+* Python 3.9 or newer is required
+* Colors are now in the Display P3 gamut, so saturated colors will be more vivid than in 1.0. Add `color(space=SRGB)` at the top of a script to restore 1.0's colors (and make hex/named colors match browsers' sRGB interpretation of those values).
+* [`rotate()`](https://plotdevice.io/ref/Transform#rotate()) now turns clockwise for positive angles, matching arcs, [`angle()`](https://plotdevice.io/ref/Transform#Point-methods), [`skew()`](https://plotdevice.io/ref/Transform#skew()), and [Gradients](https://plotdevice.io/ref/Line+Color#Gradient); negate the rotation angles in your existing scripts, or add `transform(ccw=True)` at the top of a script to keep using the 1.0/NodeBox counterclockwise default
+* Animations now default to 60 fps rather than 30 (call [`speed()`](https://plotdevice.io/ref/Canvas#speed()) to set the frame rate manually)
+* `export(cmyk=)` and `--cmyk` are deprecated in favor of `colors=CMYK` and `--colors cmyk`, and selecting a color space the format doesn't support is now an error
+* [Boolean operations](https://plotdevice.io/tut/Bezier_Paths#boolean-ops) use the nonzero winding rule and return paths that inherit their colors, pen, and transform from the path they're called on (rather than the canvas's state at the time of the call)
+* [Text](https://plotdevice.io/ref/Typography#Text)'s `center` no longer incorporates trailing leading so it is now at the midpoint between the ascender & descender height rather than slightly below (outlined text paths now use that same point)
+* `x` & `y` now refer to the baseline origin of outlined Text paths and the corner of partial ovals (rather than the middle of their bounds), and a path built up with a Bezier's shape methods keeps the `center` of the [`arc()`](https://plotdevice.io/ref/Primitives#arc()), [`poly()`](https://plotdevice.io/ref/Primitives#poly()), or [`star()`](https://plotdevice.io/ref/Primitives#star()) that started it
+* Image stencils passed to [`clip()`](https://plotdevice.io/ref/Compositing#clip())/[`mask()`](https://plotdevice.io/ref/Compositing#mask()) now use their raw pixel values (rather than gamma adjusting) so grey masks are much stronger than before, and `channel="black"` now weights by luminance
+* `--install` is only available in the app's version of the command line tool and packages are now kept in versioned subdirectories of the Application Support folder
+* Argument checking is stricter throughout the API, with unknown keyword arguments now raising an exception rather than being silently ignored
+* `star()` and `poly(points=…)` paths are now drawn clockwise like all other shapes, so overlapping a star with another shape in a `with bezier()` block is now additive rather than subtractive
+
+PlotDevice 1.0.0 (15 Jul 2022)
+------------------------------
 
 ##### New Features
 * Runs natively on Intel and Apple Silicon and supports retina displays
@@ -31,7 +91,7 @@ PlotDevice 1.0.0
 * updated text editor with multiple tabs, new themes, and additional key-binding modes emulating Sublime Text and VS Code
 * the module's command line interface is now accessible through `python3 -m plotdevice`
 * the command line tool has a new `--install` option to download [PyPI](https://pypi.org) packages for use within the app
-* document autosaving is now user-configurable 
+* document autosaving is now user-configurable
 
 ##### Bugfixes
 * exported images generated on retina machines now have the proper dimensions
@@ -51,12 +111,11 @@ PlotDevice 1.0.0
 * the mouse pointer is now visible in full-screen mode (and will auto-hide when inactive)
 
 ##### Unfortunate Casualties
-* The NodeBox Libraries (`coreimage`, `colors`, and friends) would require quite a bit of attention to get working properly again. 
-  A first pass can be found in the [`plotdevice-libs` repository](https://github.com/plotdevice/plotdevice-libs) but they're not
-  ready for prime-time. If you're interested in contributing, this would be a terrific place to start!
+* The NodeBox Libraries (`coreimage`, `colors`, and friends) would require quite a bit of attention to get working properly again.
+  A first pass can be found in the [`plotdevice-libs` repository](https://github.com/plotdevice/plotdevice-libs) but they're not ready for prime-time. If you're interested in contributing, this would be a terrific place to start!
 
-PlotDevice 0.10.0
------------------
+PlotDevice 0.10.0 (27 Jul 2015)
+-------------------------------
 
 ##### CORE
 * Much faster import times on 10.10+ thanks to a bundled copy of PyObjC 3.0.4
@@ -93,8 +152,8 @@ PlotDevice 0.10.0
 * The `Preferences` dialog box now works on systems with non-standard homedir locations
 
 
-PlotDevice 0.9.4
-----------------
+PlotDevice 0.9.4 (27 Aug 2014)
+------------------------------
 * External scripts can use `from plotdevice import *` to create a drawing environment.
 * Color commands now support gradients and image-based patterns
 * Strokes can now be dashed lines of configurable segment lengths
