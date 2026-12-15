@@ -736,10 +736,17 @@ class Pattern:
 
     @property
     def cgColor(self):
+        return self._pattern_color(self._pattern_matrix)
+
+    @property
+    def _pattern_matrix(self):
+        # the matrix from tile to device space
+        placed = CGAffineTransformConcat(self._image._screen_matrix, gfx._state.base_ctm)
+        return CGAffineTransformConcat(tuple(self._transform.matrix), placed)
+
+    def _pattern_color(self, matrix):
         # cache 'tiles' (based on the pattern's matrix & ink) on the source Image itself
         frame = gfx._state.frame
-        placed = CGAffineTransformConcat(self._image._screen_matrix, gfx._state.base_ctm)
-        matrix = CGAffineTransformConcat(tuple(self._transform.matrix), placed)
         key = tuple(matrix), gfx._state.output.ink, frame and frame.output
         tiles = self._image._tiles
         try:
@@ -811,32 +818,25 @@ class Pattern:
         rep = max(reps, key=lambda r: r.pixelsWide() * r.pixelsHigh(), default=None)
         return rep.CGImage() if isinstance(rep, NSBitmapImageRep) else None
 
-    @property
-    def _resampled(self):
-        # bitmap tiles in rgb bitmaps are resampled by core image rather than drawn as a CGPattern
-        return gfx._state.is_rgba and self._bitmap is not None
-
     def _fill(self, port):
-        # a long-standing Core Graphics bug tears pattern fills at the first cell boundary,
-        # so add an invisible path segment to shift the damaged portion outside of the clip
         ctm = CGContextGetCTM(port)
         drawn = CGRectApplyAffineTransform(CGContextGetPathBoundingBox(port), ctm)
-        placed = CGAffineTransformConcat(self._image._screen_matrix, gfx._state.base_ctm)
-        tiling = CGAffineTransformConcat(tuple(self._transform.matrix), placed)
-        cell = CGRectApplyAffineTransform(((0, 0), self._size or self._image._nsImage.size()), tiling)
         (cx, cy), (cw, ch) = clip = gfx._state.clip_box
-        x, y = drawn.origin.x - cell.size.width, drawn.origin.y + drawn.size.height / 2
-
-        # determine whether the invisible path hack will even work
-        wants_speck = gfx._state.clip_depth == 0 and x >= cx
-
-        if self._resampled or (gfx._state.is_rgba and not wants_speck):
-            # draw offscreen when the tile is resampled or a speck can't help
+        if gfx._state.is_bitmap:
+            # tiles in bitmaps are resampled rather than drawn as a CGPattern
             CGContextSaveGState(port)
             CGContextClip(port)
             self._tile(port, CGRectIntegral(CGRectIntersection(drawn, clip)))
             CGContextRestoreGState(port)
             return
+
+        # a long-standing Core Graphics bug tears pattern fills at the first cell boundary,
+        # so add an invisible path segment to shift the damaged portion outside of the clip
+        cell = CGRectApplyAffineTransform(((0, 0), self._size or self._image._nsImage.size()), self._pattern_matrix)
+        x, y = drawn.origin.x - cell.size.width, drawn.origin.y + drawn.size.height / 2
+
+        # determine whether the invisible path hack will even work
+        wants_speck = gfx._state.clip_depth == 0 and x >= cx
         if wants_speck:
             y = min(max(y, cy + .5), cy + ch - .5)
             CGContextAddRect(port, CGRectApplyAffineTransform(((x, y), (.02, .02)), CGAffineTransformInvert(ctm)))
@@ -845,48 +845,73 @@ class Pattern:
 
     def _tile(self, port, box, coverage=None):
         # draw the tiling into box, optionally masked by `coverage`
-        (x, y), (w, h) = box.origin, box.size # a Region in device pixels
-        if w < 1 or h < 1:
+        (bx, by), (bw, bh) = box.origin, box.size # a Region in device pixels
+        if bw < 1 or bh < 1:
             return
+        space = CGBitmapContextGetColorSpace(port)
+        cmyk = CGColorSpaceGetModel(space) == kCGColorSpaceModelCMYK
+        tilings = gfx._state.tilings or TILINGS
+        pattern_matrix = self._pattern_matrix
+        a, b, c, d, _, _ = pattern_matrix
+        w, h = self._size or self._image._nsImage.size()
+        dw, dh = max(1, round(w * math.hypot(a, b))), max(1, round(h * math.hypot(c, d))) # the tile's size on the device
 
-        # bitmap tiles are resampled; vectors fill a rect with their CGPattern directly
-        tiles = self._field(port, box) if self._bitmap is not None else None
-        if tiles is None or coverage is not None:
-            bitmap = CGBitmapContextCreate(None, int(w), int(h), 8, 0, CGBitmapContextGetColorSpace(port),
-                                           kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Host)
-            if tiles is None:
-                CGContextSetPatternPhase(bitmap, (-x, -y)) # align offscreen pattern cells with their destination
-                CGContextSetFillColorWithColor(bitmap, self.cgColor)
-                CGContextFillRect(bitmap, ((0, 0), (w, h)))
-            else:
-                CGContextDrawImage(bitmap, ((0, 0), (w, h)), tiles)
-            if coverage is not None:
-                CGContextSetBlendMode(bitmap, kCGBlendModeDestinationIn) # keep the pattern only where `coverage` is opaque
-                CGContextDrawImage(bitmap, ((0, 0), (w, h)), coverage)
-            tiles = CGBitmapContextCreateImage(bitmap)
-        CGContextSaveGState(port)
-        CGContextConcatCTM(port, CGAffineTransformInvert(CGContextGetCTM(port)))
-        CGContextDrawImage(port, box, tiles)
-        CGContextRestoreGState(port)
-
-    def _field(self, port, box):
-        # the tiling across box, resampled in one pass so tile edges blend with their neighbors
+        # create a `stamp` to be drawn for each of the pattern's repeats
         source = self._bitmap
-        pw, ph = CGImageGetWidth(source), CGImageGetHeight(source)
-        w, h = self._image._nsImage.size()
-        placed = CGAffineTransformConcat(self._image._screen_matrix, gfx._state.base_ctm)
-        tiling = CGAffineTransformConcat(tuple(self._transform.matrix), placed)
-        matrix = CGAffineTransformConcat((w / pw, 0, 0, -h / ph, 0, h), tiling) # flip from CI's coords and map tile to device space
+        if source is None:
+            # vector patterns need to be aligned to the pixel grid to prevent AA seams, so leave rotation/skew/offset out of the stamp
+            scaled = CGAffineTransformConcat(CGAffineTransformMakeScale(dw / w, -dh / h), CGAffineTransformMakeTranslation(0, dh))
+            unrotated = self._pattern_color(scaled)
+        if cmyk:
+            # draw the stamp to a layer (since CMYK lacks alpha) at the scale needed for output
+            pw, ph = (dw, dh) if source is None else (min(dw, CGImageGetWidth(source)), min(dh, CGImageGetHeight(source)))
+            stamp = CGLayerCreateWithContext(port, (pw, ph), None)
+            if source is None:
+                CGContextSetFillColorWithColor(CGLayerGetContext(stamp), unrotated)
+                CGContextFillRect(CGLayerGetContext(stamp), ((0, 0), (pw, ph)))
+            else:
+                if CGColorSpaceGetModel(CGImageGetColorSpace(source)) == kCGColorSpaceModelCMYK:
+                    source = CGImageCreateCopyWithColorSpace(source, space) # preserve numbers for cmyk bitmaps and relabel to match the press profile
+                CGContextSetInterpolationQuality(CGLayerGetContext(stamp), kCGInterpolationHigh)
+                CGContextDrawImage(CGLayerGetContext(stamp), ((0, 0), (pw, ph)), source)
+        else:
+            # for RGB output, rasterize vectors (cached for later) and use bitmaps as-is
+            stamp = source if source is not None else tilings._recall((unrotated, space))
+            if stamp is None:
+                image = CGBitmapContextCreate(None, dw, dh, 8, 0, space, kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Host)
+                CGContextSetFillColorWithColor(image, unrotated)
+                CGContextFillRect(image, ((0, 0), (dw, dh)))
+                stamp = tilings._keep((unrotated, space), CGBitmapContextCreateImage(image))
+            pw, ph = CGImageGetWidth(stamp), CGImageGetHeight(stamp)
 
-        # the box to be filled (or the whole port for tilings that fill many boxes)
-        size = CGBitmapContextGetWidth(port), CGBitmapContextGetHeight(port)
-        tilings = gfx._state.tilings or TILINGS # documentless canvases share one
-        field, area = tilings.render(source, matrix, box, size, CGBitmapContextGetColorSpace(port))
+        # incorporate pattern's rotation/skew/offset, which were omitted from the stamp itself
+        matrix = CGAffineTransformConcat((w / pw, 0, 0, -h / ph, 0, h), pattern_matrix)
 
-        # crop out the box (image rows run top-down)
-        (ax, ay), (aw, ah) = area.origin, area.size
-        (bx, by), (bw, bh) = box.origin, box.size
-        return CGImageCreateWithImageInRect(field, ((bx - ax, (ay + ah) - (by + bh)), (bw, bh)))
+        # tile the stamp and fill `box` with it (potentially masked by `coverage`)
+        CGContextSaveGState(port)
+        CGContextConcatCTM(port, CGAffineTransformInvert(CGContextGetCTM(port))) # box, coverage, & matrix are already in device pixels
+        if coverage is not None:
+            CGContextClipToMask(port, box, coverage)
+        if cmyk:
+            # draw the stamp repeatedly to fill a block that covers the whole `box` area
+            (rx, ry), (rw, rh) = CGRectApplyAffineTransform(box, CGAffineTransformInvert(matrix))
+            i0, j0 = math.floor(rx / pw), math.floor(ry / ph)
+            cols, rows = math.ceil((rx + rw) / pw) - i0, math.ceil((ry + rh) / ph) - j0
+            row = CGLayerCreateWithContext(port, (cols * pw, ph), None)
+            for i in range(cols):
+                CGContextDrawLayerInRect(CGLayerGetContext(row), ((i * pw, 0), (pw, ph)), stamp)
+            block = CGLayerCreateWithContext(port, (cols * pw, rows * ph), None)
+            for j in range(rows):
+                CGContextDrawLayerInRect(CGLayerGetContext(block), ((0, j * ph), (cols * pw, ph)), row)
+            CGContextConcatCTM(port, matrix)
+            CGContextDrawLayerInRect(port, ((i0 * pw, j0 * ph), (cols * pw, rows * ph)), block)
+        else:
+            # let core image handle the tiling of the stamp to fill the `box`
+            size = CGBitmapContextGetWidth(port), CGBitmapContextGetHeight(port)
+            field, area = tilings.render(stamp, matrix, box, size, space)
+            (ax, ay), (aw, ah) = area.origin, area.size # the rendered area (either `box` or the whole `port`)
+            CGContextDrawImage(port, box, CGImageCreateWithImageInRect(field, ((bx - ax, (ay + ah) - (by + bh)), (bw, bh))))
+        CGContextRestoreGState(port)
 
     # fill() and stroke() both cache the previous canvas state by creating a _rollback attr.
     # act as a context manager if there's a fill/stroke state to revert to at the end of the block.

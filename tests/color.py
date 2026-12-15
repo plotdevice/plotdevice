@@ -489,7 +489,7 @@ class ColorTests(PlotDeviceTestCase):
 
     def test_pattern_fills_tile_without_seams(self):
         # shapes, strokes, clips, and text filled with a pattern tile as the whole canvas does, with no torn pixels
-        with pattern(16) as tile: # drawn tiles still fill with a CGPattern, which can tear
+        with pattern(16) as tile: # a drawn tile, rasterized before tiling in rgb bitmaps
             image('tests/_in/macpaint-tile.png', 0, 0)
         def exported(scene, paint):
             clear(all)
@@ -514,8 +514,8 @@ class ColorTests(PlotDeviceTestCase):
             torn = sum(drawn[i:i + px] != whole[i:i + px] for i in covered)
             self.assertEqual(torn, 0, name)
 
-    def test_bitmap_patterns_have_no_seams(self):
-        # a rotated or shrunk solid tile stays solid, and a magnified tile's boundaries blend like its interior edges
+    def test_patterns_have_no_seams(self):
+        # a rotated or shrunk solid tile (bitmap or drawn) stays solid, and a magnified tile's boundaries blend like its interior edges
         def tile(name, *shades):
             path = join(self.tmp, name)
             clear(all)
@@ -536,6 +536,20 @@ class ColorTests(PlotDeviceTestCase):
         data, row, px = exported(Pattern(tile('solid.png', 'teal'), width=.25).rotate(-20)) # shrunk 1/32 before tiling
         shrunk = {data[y * row + x * px:y * row + x * px + px] for y in range(8, 152) for x in range(8, 152)}
         self.assertEqual(shrunk, interior)
+        with pattern(16) as drawn:
+            rect(0, 0, 16, 16, fill='teal')
+        data, row, px = exported(drawn.copy().rotate(-20)) # rasterized before tiling, so no cell-edge hairlines
+        vector = {data[y * row + x * px:y * row + x * px + px] for y in range(8, 152) for x in range(8, 152)}
+        self.assertEqual(len(vector), 1)
+        with pattern(16) as black:
+            rect(0, 0, 16, 16, fill=color(0, 0, 0, 1, mode=CMYK))
+        clear(all)
+        size(80, 80)
+        rect(0, 0, 80, 80, fill=black.copy().rotate(-20))
+        export(join(self.tmp, 'tiled.tiff'), zoom=2, colors=CMYK)
+        _, data, row, px = _image(join(self.tmp, 'tiled.tiff'))
+        inks = {data[y * row + x * px:y * row + x * px + 4] for y in range(8, 152) for x in range(8, 152)}
+        self.assertEqual(inks, {bytes((0, 0, 0, 255))}) # cmyk bitmaps tile with layers, keeping pure k
         data, row, px = exported(Pattern(tile('halves.png', .25, .75)))
         green = lambda x: data[80 * row + x * px + 1]
         inner = [green(x) for x in range(13, 19)] # the edge inside the first tile

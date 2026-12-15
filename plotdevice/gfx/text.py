@@ -957,7 +957,7 @@ class Text(EffectsMixin, TransformMixin, FrameMixin, StyleMixin, Grob):
             fills = fills.copy()
             for paint, pattern in patterns:
                 clear = CGColorCreate(CGColorSpaceCreateDeviceRGB(), (0, 0, 0, 0))
-                fills.setObject_forKey_(clear if gfx._state.is_rgba else pattern.cgColor, paint) # bitmaps mask them in
+                fills.setObject_forKey_(clear if gfx._state.is_bitmap else pattern.cgColor, paint) # bitmaps mask them in
         return fills
 
     def _draw(self):
@@ -971,8 +971,8 @@ class Text(EffectsMixin, TransformMixin, FrameMixin, StyleMixin, Grob):
                 self._typeset(port, self._fills()) # in bitmaps, pattern-filled runs are left for the loop below
                 patterns = {paint: fill for paint, fill in self._paints.items() if isinstance(fill, Pattern)}
 
-                # in rgba bitmaps, draw each pattern through a mask of its glyph runs (to prevent tearing)
-                if patterns and gfx._state.is_rgba:
+                # in bitmaps, draw each pattern through a mask of its glyph runs (to prevent tearing)
+                if patterns and gfx._state.is_bitmap:
                     x, y, w, h = self._render_box()
                     drawn = CGRectApplyAffineTransform(((x, y), (w, h)), gfx._state.base_ctm)
                     box = CGRectIntegral(CGRectIntersection(drawn, gfx._state.clip_box))

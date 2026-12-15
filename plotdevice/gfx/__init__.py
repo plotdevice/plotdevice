@@ -67,9 +67,10 @@ class RenderState(threading.local):
         """Draw into a new bitmap covering `rect` for the duration of a `with` block, yielding its context"""
         port = self.port
         (x, y), (w, h) = rect
-        bitmap = CGBitmapContextCreate(None, int(math.ceil(w * scale)), int(math.ceil(h * scale)), 8, 0,
-                                       CGBitmapContextGetColorSpace(port),
-                                       kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Host)
+        space, alpha = CGBitmapContextGetColorSpace(port), kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Host
+        if CGColorSpaceGetModel(space) == kCGColorSpaceModelCMYK:
+            space, alpha = None, kCGImageAlphaOnly # cmyk bitmaps lack alpha, so draw into an alpha-only bitmap (only used by text)
+        bitmap = CGBitmapContextCreate(None, int(math.ceil(w * scale)), int(math.ceil(h * scale)), 8, 0, space, alpha)
         CGContextScaleCTM(bitmap, scale, scale)
         CGContextTranslateCTM(bitmap, -x, -y)
         CGContextConcatCTM(bitmap, ctm)
@@ -98,10 +99,9 @@ class RenderState(threading.local):
         return frame.width, frame.height
 
     @property
-    def is_rgba(self):
-        """Whether the port is an RGB bitmap with an alpha channel"""
-        premultiplied = (kCGImageAlphaPremultipliedFirst, kCGImageAlphaPremultipliedLast)
-        return CGBitmapContextGetAlphaInfo(self.port) in premultiplied
+    def is_bitmap(self):
+        """Whether the port is a bitmap (rather than a pdf or eps)"""
+        return CGBitmapContextGetWidth(self.port) > 0
 
     @property
     def clip_box(self):

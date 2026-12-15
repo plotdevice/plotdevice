@@ -296,8 +296,7 @@ class Shadow:
         port = gfx._state.port
         box = gfx._state.layer_box(owner)
         (dx, dy), blur = self._device_offset, self._device_blur
-        in_bitmap = CGBitmapContextGetWidth(port) > 0
-        rgba = in_bitmap and CGBitmapContextGetAlphaInfo(port) not in _OPAQUE \
+        rgba = gfx._state.is_bitmap and CGBitmapContextGetAlphaInfo(port) not in _OPAQUE \
                and CGColorSpaceGetModel(CGBitmapContextGetColorSpace(port)) == kCGColorSpaceModelRGB
         wide = blur > _CG_BLUR_LIMIT
         reach = None

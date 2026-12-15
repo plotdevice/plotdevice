@@ -466,7 +466,7 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
                     ink = kCGPathFill
                     CGContextSetFillColorWithColor(target, self._fillcolor.cgColor)
                 gradient_stroke = isinstance(self._strokecolor, Gradient)
-                pattern_stroke = isinstance(self._strokecolor, Pattern) and gfx._state.is_rgba # pdfs keep it a stroke
+                pattern_stroke = isinstance(self._strokecolor, Pattern) and gfx._state.is_bitmap # pdfs keep it a stroke
                 if (self._strokecolor):
                     if not gradient_stroke and not pattern_stroke:
                         ink = kCGPathStroke if ink is None else kCGPathFillStroke

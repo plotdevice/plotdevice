@@ -146,7 +146,7 @@ class Frame:
                 rect = ((0,0), self.pagesize)
                 if isinstance(self.background, Gradient):
                     self.background.fill(rect)
-                elif isinstance(self.background, Pattern) and self.background._resampled:
+                elif isinstance(self.background, Pattern):
                     port = gfx._state.port
                     CGContextBeginPath(port)
                     CGContextAddRect(port, rect)
