@@ -70,7 +70,7 @@ def main():
 
   x = parser.add_argument_group("Export Options")
   x.add_argument('--export', '-o', metavar='FILE', help='a destination filename ending in pdf, eps, png, tiff, jpg, heic, gif, mov, or mp4')
-  x.add_argument('--zoom', metavar='PERCENT', default=100, type=int, help='scale of the output image or movie (100 = regular size); an image\'s can also be given by a filename ending in @2x/@3x/etc')
+  x.add_argument('--zoom', metavar='PERCENT', type=int, help='scale of the output image or movie (100 = regular size); an image\'s can also be given by a filename ending in @2x/@3x/etc')
   x.add_argument('--colors', metavar='NAME', help='the color profile used for exports: p3 (the default), srgb, rec709, rec2020, cmyk, gracol, gracol_uncoated, swop, fogra39, fogra47, or the path to an .icc profile')
   x.add_argument('--cmyk', action='store_const', const=True, default=False, help='deprecated (equivalent to: --colors cmyk)')
 
@@ -165,12 +165,7 @@ def main():
     # it's a `single' doc or a sequence of numbered pdf files
     opts.single = bool(ext=='pdf' and not re.search(r'{\d+}', opts.export) and opts.last and opts.first < opts.last)
 
-    # a still image's zoom can also come from its filename
-    m = re.search(r'@(\d+)[xX]$', outname)
-    still = ext not in ('mov', 'mp4', 'gif')
-    if m and still:
-      opts.zoom = float(m.group(1))
-    else:
+    if opts.zoom is not None:
       opts.zoom = max(0.01, opts.zoom/100)
 
   if opts.cmyk:

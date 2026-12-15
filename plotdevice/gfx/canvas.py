@@ -6,7 +6,7 @@ from objc import super
 from ..lib.cocoa import *
 from ..lib import pathmatics
 from ..lib._native import PDPath
-from ..lib.io import Distiller
+from ..lib.io import Distiller, _zoom_for
 from ..util import trim_zeroes, autorelease
 from .geometry import Size, Region, px, inch, mm, cm, pica
 from .profiles import Output, RGB, CMYK
@@ -111,11 +111,10 @@ class Canvas:
     def _getImageData(self, format, zoom=1.0, colors=None):
         return self.commit(Output.parse(colors, format))._getImageData(format, zoom)
 
-    def save(self, fname, format=None, zoom=1.0, cmyk=False, colors=None):
+    def save(self, fname, format=None, zoom=None, cmyk=False, colors=None):
         """Write the current graphics objects to an image file (in `colors`, or CMYK if `cmyk` is set)"""
         format = (format or fname.rsplit('.',1)[-1]).lower()
         self.commit(Output.parse(CMYK if cmyk else colors, format)).save(fname, format, zoom)
-
 
 class Frame:
     """A committed copy of a Canvas (or of another Frame, with output/proof settings)"""
@@ -357,10 +356,11 @@ class Frame:
             CGImageDestinationFinalize(cgDest)
             return cgData, surface
 
-    def save(self, fname, format=None, zoom=1.0):
+    def save(self, fname, format=None, zoom=None):
         """Write the current graphics objects to an image file"""
         if format is None:
             format = fname.rsplit('.',1)[-1].lower()
+        zoom = _zoom_for(fname, format, zoom)
         data = self._getImageData(format, zoom, os.path.splitext(os.path.basename(fname))[0])
         fname = NSString.stringByExpandingTildeInPath(fname)
         data.writeToFile_atomically_(fname, False)

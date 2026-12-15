@@ -698,6 +698,52 @@ class CanvasTests(PlotDeviceTestCase):
                 with pdf.page:
                     pass
 
+    def test_exports_take_their_zoom_from_density_suffixes(self):
+        # an '@2x' at the end of the name sets the zoom unless one is given (or it's a pdf or eps)
+        import os, tempfile, objc
+        from Foundation import NSURL
+        from AppKit import NSBitmapImageRep
+        from Quartz import CGPDFDocumentCreateWithURL, CGPDFDocumentGetPage, CGPDFPageGetBoxRect, kCGPDFMediaBox
+        tmp = tempfile.mkdtemp()
+        path = lambda name: os.path.join(tmp, name)
+        def pixels(name):
+            rep = NSBitmapImageRep.imageRepWithContentsOfFile_(path(name))
+            return rep.pixelsWide(), rep.pixelsHigh()
+        def movie(name):
+            asset = objc.lookUpClass('AVURLAsset').URLAssetWithURL_options_(NSURL.fileURLWithPath_(path(name)), None)
+            w, h = asset.tracksWithMediaType_('vide')[0].naturalSize()
+            return int(w), int(h)
+        def frames(name, n=2, **opts):
+            with export(path(name), **opts) as seq:
+                for i in range(n):
+                    with seq.frame:
+                        rect(i, i, 10, 10)
+        size(50, 40)
+        rect(10, 10, 20, 20)
+
+        export(path('a@2x.png'))
+        export(path('b@2x.png'), zoom=1)
+        canvas.save(path('c@3X.jpg'))
+        export(path('d@2x-{2}.png')) # numbered after the suffix
+        self.assertEqual(pixels('a@2x.png'), (100, 80))
+        self.assertEqual(pixels('b@2x.png'), (50, 40))
+        self.assertEqual(pixels('c@3X.jpg'), (150, 120))
+        self.assertEqual(pixels('d@2x-00.png'), (50, 40))
+
+        export(path('e@2x.pdf'))
+        page = CGPDFDocumentGetPage(CGPDFDocumentCreateWithURL(NSURL.fileURLWithPath_(path('e@2x.pdf'))), 1)
+        self.assertEqual(tuple(CGPDFPageGetBoxRect(page, kCGPDFMediaBox).size), (50, 40))
+
+        # sequences number their files before the suffix
+        frames('seq@2x.png')
+        self.assertEqual(sorted(n for n in os.listdir(tmp) if n.startswith('seq')), ['seq-0001@2x.png', 'seq-0002@2x.png'])
+        self.assertEqual(pixels('seq-0002@2x.png'), (100, 80))
+
+        frames('m@2x.mov', fps=30)
+        frames('n@2x.mov', fps=30, zoom=1)
+        self.assertEqual(movie('m@2x.mov'), (100, 80))
+        self.assertEqual(movie('n@2x.mov'), (50, 40))
+
     def test_text_does_not_leak_colors(self):
         # TextKit caches attr dicts forever, so a
         # Color in one leaked per text() call

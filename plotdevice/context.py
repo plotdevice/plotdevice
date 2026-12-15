@@ -1590,7 +1590,7 @@ class Context:
         else:
             self.canvas.clear(*grobs)
 
-    def export(self, fname, zoom=1.0, fps=None, loop=None, bitrate=None, codec=HEVC, *, colors=None, cmyk=None):
+    def export(self, fname, zoom=None, fps=None, loop=None, bitrate=None, codec=HEVC, *, colors=None, cmyk=None):
         """Write single images or manage batch exports for animations.
 
         To write the canvas's current contents to a file, simply call export("~/somefile.png")
