@@ -15,6 +15,7 @@ from codecs import iterencode, iterdecode
 from xml.parsers import expat
 
 # http
+from datetime import timedelta
 from urllib.parse import urlparse
 from Foundation import NSDateFormatter, NSLocale, NSTimeZone, NSDate
 
@@ -197,17 +198,12 @@ def get_http_session():
     global HTTP
     if HTTP is None:
         try:
-            from cachecontrol import CacheControl
-            from cachecontrol.caches import FileCache
-            from cachecontrol.heuristics import LastModified
-            import requests
-            
+            from requests_cache import CachedSession
+
             cache_dir = join(expanduser('~'), 'Library/Caches/PlotDevice')
-            HTTP = CacheControl(requests.Session(), 
-                              cache=FileCache(cache_dir), 
-                              heuristic=LastModified())
+            HTTP = CachedSession(cache_dir, backend='filesystem', cache_control=True, expire_after=timedelta(days=1))
         except ImportError as e:
-            raise ImportError("HTTP dependencies not available. Install with: pip install requests cachecontrol[filecache]") from e
+            raise ImportError("HTTP dependencies not available. Install with: pip install requests requests-cache") from e
     return HTTP
 
 def binaryish(content, format):
@@ -303,4 +299,3 @@ def read(pth, format=None, encoding=None, cols=None, **kwargs):
         return list(csv_rows(fd, dialect=dialect))
     else:
         return fd.read()
-

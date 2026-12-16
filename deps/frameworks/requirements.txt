@@ -1,6 +1,6 @@
 # --no-binary :all:
 xattr
-cachecontrol[filecache]
+requests-cache
 cffi
 pyobjc==12.2.2
 setuptools

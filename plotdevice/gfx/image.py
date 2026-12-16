@@ -144,8 +144,11 @@ class Image(EffectsMixin, TransformMixin, FrameMixin, Grob):
             if re.match(r'https?:', path):
                 # load from url
                 key = err_info = path
+                if path in _cache and path in _ctx._fetched:
+                    return _cache[path][0] # only fetch once per frame
                 resp = get_http_session().get(path)
                 mtime = last_modified(resp)
+                _ctx._fetched.add(path)
                 # return a cached image if possible...
                 if path in _cache and _cache[path][1] >= mtime:
                     return _cache[path][0]

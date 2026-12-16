@@ -109,6 +109,9 @@ class Context:
         # (this is reset with every invocation but only checked after the full-module eval)
         self._vars = OrderedDict()
 
+        # urls requested since the last reset
+        self._fetched = set()
+
         # legacy internals
         self._transformstack = [] # only used by push/pop
 
