@@ -748,13 +748,21 @@ class Curve:
             return "Curve(CLOSE)"
 
     def __eq__(self, other):
-        if other is None: return False
+        if not isinstance(other, Curve): return NotImplemented
         if self.cmd != other.cmd: return False
         return self.x == other.x and self.y == other.y \
             and self.ctrl1 == other.ctrl1 and self.ctrl2 == other.ctrl2
 
     def __hash__(self):
         return hash((self.cmd, self.x, self.y, *self.ctrl1, *self.ctrl2))
+
+    def __iter__(self):
+        # yield the endpoint coords so the curve can double as a Point
+        if self.cmd == CLOSE:
+            pointless = "A CLOSE Curve has no endpoint to use as a Point"
+            raise DeviceError(pointless)
+        yield self.x
+        yield self.y
 
     def angle(self, x=0, y=0):
         return Point(self.x, self.y).angle(x, y)

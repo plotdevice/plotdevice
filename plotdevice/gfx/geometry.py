@@ -118,6 +118,8 @@ class Point(Pair):
         elif vals:
             try:
                 self.x, self.y = vals[0]
+            except DeviceError:
+                raise # preserve the initial explanation
             except:
                 baddims = 'Point requires a single coordinate pair'
                 raise DeviceError(baddims)
@@ -135,22 +137,22 @@ class Point(Pair):
     # lib.pathmatics methods (accept either x,y pairs or Point args)
 
     def angle(self, x=0, y=0):
-        if isinstance(x, Point):
-            x, y = iter(x)
+        if not numlike(x):
+            x, y = Point(x)
         theta = pathmatics.angle(self.x, self.y, x, y)
         basis={DEGREES:360.0, RADIANS:2*pi, PERCENT:1.0}
         return (theta*basis[_ctx._thetamode])/basis[DEGREES]
 
     def distance(self, x=0, y=0):
-        if isinstance(x, Point):
-            x, y = iter(x)
+        if not numlike(x):
+            x, y = Point(x)
         return pathmatics.distance(self.x, self.y, x, y)
 
     def reflect(self, *args, **kwargs):
         d = kwargs.get('d', 1.0)
         a = kwargs.get('a')
-        if isinstance(args[0], Point):
-            (x,y), opts = args[0], args[1:]
+        if not numlike(args[0]):
+            (x,y), opts = Point(args[0]), args[1:]
         else:
             (x,y), opts = args[:2], args[2:]
         if opts:

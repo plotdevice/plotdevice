@@ -99,6 +99,28 @@ class GeometryTests(PlotDeviceTestCase):
         arc(dst, 4, fill='orange')
         self.assertAlmostEqual(length, 106.066017178)
 
+    def test_curves_stand_in_for_points(self):
+        # a Curve acts as its endpoint, and a CLOSE has none
+        start, end, close = list(bezier([(0, 0), (30, 40)], close=True, plot=False))[:3]
+        self.assertEqual(Point(end), Point(30, 40))
+        self.assertEqual(start.distance(end), 50)
+        self.assertEqual(Point(0, 0).distance(end), 50)
+        self.assertAlmostEqual(start.angle(end), Point(0, 0).angle(30, 40))
+        self.assertEqual(Point(1, 1) + end, Point(31, 41))
+        self.assertEqual(line(start, end, plot=False).bounds, Region(0, 0, 30, 40))
+        self.assertEqual(arc(end, 5, plot=False).bounds, Region(25, 35, 10, 10))
+        self.assertEqual(Point(0, 0).reflect(end), Point(0, 0).reflect(Point(30, 40)))
+        self.assertTrue(end == Point(30, 40) and Point(30, 40) == end)
+        self.assertFalse(end == (30, 40) or end == 'rgb' or end == None or close == Point(0, 0))
+        with self.assertRaisesRegex(DeviceError, 'CLOSE'):
+            x, y = close
+        with self.assertRaisesRegex(DeviceError, 'CLOSE'):
+            Point(close)
+        with self.assertRaisesRegex(DeviceError, 'CLOSE'):
+            Point(0, 0).distance(close)
+        with self.assertRaisesRegex(DeviceError, 'CLOSE'):
+            Point(1, 1) + close
+
     @reference('geometry/point-reflect.png')
     def test_point_reflect(self):
         # ref/Misc/types/Point
