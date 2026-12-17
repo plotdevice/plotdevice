@@ -332,15 +332,8 @@ class ScriptController(NSWindowController):
             set_timeout(self.editorView, 'focus', 0.1)
 
     def windowWillUseStandardFrame_defaultFrame_(self, win, rect):
-        scroll = self.graphicsView.enclosingScrollView()
         frame = win.frame()
-        current = frame.size
-        gworld = NSSize(*(self.graphicsView.canvasSize or self.graphicsView.frame().size))
-        scrollview = scroll.frame().size
-        best_w = gworld.width + current.width - scrollview.width
-        best_h = gworld.height + current.height - scrollview.height
-        merged = NSIntersectionRect(rect, (rect.origin, (best_w, best_h)))
-
+        merged = self._fittedFrame(rect)
         if merged.size.width<300 or merged.size.height<222:
             # whatever appkit code makes the decision to zoom does crazy stuff if you pass it a
             # standard-frame of a fixed min size. no clue why it bobbles the height. the real ‘solution’
@@ -352,6 +345,17 @@ class ScriptController(NSWindowController):
         merged.origin.x = round(center['x'] - merged.size.width/2.0)
         merged.origin.y = round(center['y'] - merged.size.height/2.0)
         return merged
+
+    @objc.python_method
+    def _fittedFrame(self, rect):
+        # pick a window frame that fits the canvas (but is no larger than `rect`)
+        scroll = self.graphicsView.enclosingScrollView()
+        current = self.window().frame().size
+        gworld = NSSize(*(self.graphicsView.canvasSize or self.graphicsView.frame().size))
+        scrollview = scroll.frame().size
+        best_w = gworld.width + current.width - scrollview.width
+        best_h = gworld.height + current.height - scrollview.height
+        return NSIntersectionRect(rect, (rect.origin, (best_w, best_h)))
 
     def windowShouldZoom_toFrame_(self, win, rect):
         # catch the occasions where we don't modify the size and cancel the zoom

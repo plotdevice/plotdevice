@@ -82,7 +82,7 @@ from AppKit import NSAlert, NSAlternateKeyMask, NSApp, NSAppearance, NSAppearanc
                    NSViewMinXMargin, NSViewWidthSizable, NSVisualEffectMaterialPopover, \
                    NSVisualEffectMaterialTitlebar, NSVisualEffectMaterialUnderWindowBackground, NSVisualEffectView, \
                    NSWindow, NSWindowBackingLocationVideoMemory, NSWindowController, \
-                   NSWindowStyleMaskFullSizeContentView, NSWindowTabbingModeAutomatic, NSWindowTabbingModePreferred, \
+                   NSWindowStyleMaskFullScreen, NSWindowStyleMaskFullSizeContentView, NSWindowTabbingModeAutomatic, NSWindowTabbingModePreferred, \
                    NSWorkspace
 from Foundation import CIAffineTransform, CIColorMatrix, CIContext, CIFilter, CIImage, CIVector, Foundation, NO, \
                        NSAffineTransform, NSAffineTransformStruct, NSArray, NSAttributedString, NSAutoreleasePool, \

@@ -20,7 +20,7 @@ import signal
 import time
 from objc import super
 from math import floor, ceil
-from os.path import dirname, abspath, exists, join
+from os.path import dirname, abspath, exists, join, realpath
 from io import open
 
 from .. import free_threaded
@@ -37,6 +37,7 @@ from AppKit import NSRunningApplication
 STDOUT = sys.stdout
 STDERR = sys.stderr
 ERASER = '\r%s\r'%(' '*80)
+FRAMES = 'PlotDeviceWindowFrames' # [path, frame] pairs, most recently used first
 
 class ScriptApp(NSApplication):
     @classmethod
@@ -75,7 +76,16 @@ class ScriptAppDelegate(NSObject):
             # configure the window script-controller, and update-watcher
             self.script.setScript_options_(pth, opts)
             self.window.setTitleWithRepresentedFilename_(pth)
-            # self.script.setWindowFrameAutosaveName_('plotdevice:%s'%opts['file'])
+
+            # autosize & center windows for new scripts and restore the previous frame for re-runs
+            self.window.setRestorable_(False) # restorability would share the settings globally
+            frames = dict(NSUserDefaults.standardUserDefaults().arrayForKey_(FRAMES) or [])
+            if realpath(pth) in frames:
+                self.window.setFrameFromString_(frames[realpath(pth)])
+            else:
+                self.window.center()
+                self.script._fitWindow = True
+            self.script._rememberFrame()
 
             # foreground the window (if -b wasn't passed) and run the script
             if opts['activate']:
@@ -153,6 +163,7 @@ class ConsoleScript(ScriptController):
     def init(self):
         self._init_state()
         self._buf = '' # cache the export progress message between stdout writes
+        self._fitWindow = False # autosize to fit the first frame
         return super().init()
 
     def setScript_options_(self, path, opts):
@@ -198,6 +209,41 @@ class ConsoleScript(ScriptController):
         if self.vm.session:
             self.finishExport()
         NSApp().terminate_(self)
+
+    def windowDidMove_(self, note):
+        self._rememberFrame()
+
+    def windowDidResize_(self, note):
+        if not self.window().inLiveResize(): # i.e., when zooming
+            self._rememberFrame()
+
+    def windowDidEndLiveResize_(self, note):
+        self._rememberFrame()
+
+    @objc.python_method
+    def _frameDelivered(self):
+        fit, self._fitWindow = self._fitWindow, False
+        if fit and self.graphicsView._displayed and not self.fullScreen:
+            # on first run, autosize the window to fit the canvas (constrained by the screen's usable area)
+            win = self.window()
+            fitted = self._fittedFrame(win.screen().visibleFrame())
+            smallest = win.minSize()
+            fitted.size = (max(fitted.size.width, smallest.width), max(fitted.size.height, smallest.height))
+            win.setFrame_display_(fitted, True)
+            win.center()
+        super()._frameDelivered()
+
+    @objc.python_method
+    def _rememberFrame(self):
+        if self.path is None:
+            return # still waiting for the nib to load
+        win = self.window()
+        if win.styleMask() & NSWindowStyleMaskFullScreen:
+            return # keep the non-fullscreen frame
+        defaults = NSUserDefaults.standardUserDefaults()
+        frames = [pair for pair in defaults.arrayForKey_(FRAMES) or [] if pair[0] != realpath(self.path)]
+        frames.insert(0, [realpath(self.path), win.stringWithSavedFrame()])
+        defaults.setObject_forKey_(frames[:50], FRAMES)
 
     @objc.python_method
     def invokeHeadless(self, method):
