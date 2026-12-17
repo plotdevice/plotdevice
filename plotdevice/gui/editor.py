@@ -7,7 +7,7 @@ import traceback
 from objc import super
 from time import time
 from ..lib.cocoa import *
-from plotdevice.gui.preferences import get_default, editor_info, dev_extras
+from plotdevice.gui.preferences import editor_info, dev_extras
 from plotdevice.gui import bundle_path, set_timeout
 
 __all__ = ['EditorView', 'OutputTextView']
@@ -289,7 +289,7 @@ class EditorView(NSView):
         self.setNeedsDisplay_(True)
 
     def bindingsChanged(self, note=None):
-        self.js('editor.bindings', args(get_default('bindings')))
+        self.js('editor.bindings', args(editor_info('bindings')))
 
     def scrollerStyleChanged(self, note=None):
         self.js('editor.rescroll')

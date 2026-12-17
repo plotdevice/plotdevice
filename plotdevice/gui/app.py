@@ -6,7 +6,7 @@ import objc
 from glob import glob
 from ..lib.cocoa import *
 from PyObjCTools import AppHelper
-from .preferences import PlotDevicePreferencesController, get_default
+from .preferences import PlotDevicePreferencesController, editor_info
 from .document import ScriptController
 from .editor import MENU_COMMANDS, MENU_SHORTCUTS
 from ..lib.io import ExportSession
@@ -81,7 +81,7 @@ class PlotDeviceAppDelegate(NSObject):
         # update the keyboard shortcut shown for each editor-specifc binding
         arrows = {'up': NSUpArrowFunctionKey, 'down': NSDownArrowFunctionKey, 'left': NSLeftArrowFunctionKey, 'right': NSRightArrowFunctionKey}
         modifiers = {'ctrl': NSControlKeyMask, 'alt': NSAlternateKeyMask, 'shift': NSShiftKeyMask, 'cmd': NSCommandKeyMask}
-        rebound = MENU_SHORTCUTS.get(get_default('bindings'), {})
+        rebound = MENU_SHORTCUTS.get(editor_info('bindings'), {})
         menus = [NSApp().mainMenu()]
         for menu in menus:
             for item in menu.itemArray():
