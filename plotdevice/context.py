@@ -25,7 +25,7 @@ GridUnits = namedtuple('GridUnits', ['unit', 'dpx', 'to_px', 'from_px'])
 
 ### NSGraphicsContext wrapper (whose methods are the business-end of the user-facing API) ###
 class Context:
-    _state_vars = '_output', '_colormode', '_colorrange', '_colorspace', '_fillcolor', '_strokecolor', '_penstyle', '_font', '_effects', '_path', '_autoclosepath', '_grid', '_transform', '_transformmode', '_ccw', '_thetamode', '_transformstack', '_params', '_vars'
+    _state_vars = '_output', '_colormode', '_colorrange', '_colorspace', '_fillcolor', '_strokecolor', '_penstyle', '_font', '_stylesheet', '_effects', '_path', '_autoclosepath', '_autoplot', '_grid', '_transform', '_transformmode', '_ccw', '_thetamode', '_transformstack', '_params', '_vars'
 
     def __init__(self, canvas=None, ns=None):
         """Initializes the context.
@@ -117,6 +117,8 @@ class Context:
 
     def _saveContext(self):
         cached = [_copy_attr(getattr(self, v)) for v in Context._state_vars]
+        c = self.canvas
+        cached.append((c.width, c.height, c.unit, c.background, c._grobs, c._container, c._stack))
         self._statestack.insert(0, cached)
         self.clear()
 
@@ -128,7 +130,8 @@ class Context:
 
         for attr, val in zip(Context._state_vars, cached):
             setattr(self, attr, val)
-        self.canvas.unit = self._grid.unit
+        c = self.canvas
+        c.width, c.height, c.unit, c.background, c._grobs, c._container, c._stack = cached[-1]
 
     def ximport(self, libName):
         lib = __import__(libName)

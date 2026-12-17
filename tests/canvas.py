@@ -655,6 +655,38 @@ class CanvasTests(PlotDeviceTestCase):
                 rect(10, 10, 20, 20)
             self.assertTrue(os.path.exists(os.path.join(tmp, 'block.png')))
 
+    def test_export_blocks_restore_the_canvas(self):
+        # a with-block starts from the outer state and puts it all back on exit
+        import os, tempfile
+        size(300, 200)
+        background('red')
+        fill('blue')
+        outer = rect(0, 0, 10, 10), rect(20, 0, 10, 10)
+        def scribble():
+            self.assertEqual((canvas.width, canvas.height, canvas.unit, len(canvas)), (300, 200, px, 0))
+            size(4, 3, inch)
+            background('green')
+            fill('yellow')
+            stylesheet('loud', size=40)
+            plot(False)
+            plot(oval(0, 0, 1, 1))
+        def restored(how):
+            self.assertEqual((canvas.width, canvas.height, canvas.unit), (300, 200, px), how)
+            self.assertEqual(canvas.background, Color('red'), how)
+            self.assertEqual(fill(), Color('blue'), how)
+            self.assertEqual(tuple(canvas), outer, how)
+            self.assertNotIn('loud', stylesheet(), how)
+            self.assertTrue(_ctx._autoplot, how)
+        with tempfile.TemporaryDirectory() as tmp:
+            with export(os.path.join(tmp, 'block.png')):
+                scribble()
+            restored('block')
+            with export(os.path.join(tmp, 'seq.png')) as seq:
+                for i in range(2):
+                    with seq.frame:
+                        scribble()
+            restored('frame')
+
     def test_pdf_exports_are_documents_unless_numbered(self):
         # pages go in one pdf unless the name is numbered
         import os, tempfile
