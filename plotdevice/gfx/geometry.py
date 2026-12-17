@@ -294,7 +294,10 @@ class Region:
 
     def __eq__(self, other):
         if other is None: return False
-        other = Region(other)
+        try:
+            other = Region(other)
+        except DeviceError:
+            return False
         return self.origin==other.origin and self.size==other.size
 
     def __iter__(self):

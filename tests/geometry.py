@@ -167,6 +167,14 @@ class GeometryTests(PlotDeviceTestCase):
         self.assertEqual((1, 2) + p, Point(5, 10))
         self.assertEqual(Size(4, 6) * Size(2, 3), Size(8, 18))
 
+    def test_region_comparisons(self):
+        # a Region equals another with the same origin & size, and nothing that isn't one
+        box = Region(10, 20, 30, 40)
+        self.assertEqual(box, Region((10, 20), (30, 40)))
+        self.assertNotEqual(box, Region(10, 20, 30, 41))
+        for other in ('rgb', 7, None, object()):
+            self.assertNotEqual(box, other)
+
     @reference('geometry/region-intersect.png')
     def test_region_intersect(self):
         # ref/Misc/types/Region

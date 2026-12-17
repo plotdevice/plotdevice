@@ -536,6 +536,9 @@ class Color:
             values = tuple(_clamp(float(v)) for v in components)
             return CGColorCreate(GENERIC_CMYK, values), values
         *values, alpha = components
+        if not numlike(alpha):
+            badalpha = "Alpha values must be numbers (not %r)" % (alpha,)
+            raise DeviceError(badalpha)
         if scheme == HSV:
             h, s, v = values
             values = colorsys.hsv_to_rgb(h % 1.0, s, v)

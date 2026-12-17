@@ -1131,13 +1131,16 @@ class DrawingTests(PlotDeviceTestCase):
             pdf = bytes(_ctx.canvas.commit()._getImageData('pdf'))
             self.assertEqual(bool(re.findall(rb'/Subtype\s*/Image', pdf)), rasterized)
         snapshot = plot(canvas, 0, 0)
-        for paint in (canvas, snapshot, object()):
+        for paint in (canvas, snapshot, object(), Point(1, 2), Size(1, 2), Region(0, 0, 5, 5)):
             with self.assertRaisesRegex(DeviceError, r"fill\(\) takes a color, an image, or a pattern \(not %s\)" % type(paint).__name__):
                 fill(paint)
         with self.assertRaisesRegex(DeviceError, r"stroke\(\) takes a color, an image, or a pattern"):
             rect(0, 0, 10, 10, stroke=canvas)
         with self.assertRaisesRegex(DeviceError, "isn't a color name, hex code, or image file"):
             fill('tests/_in/missing.png')
+        for args in (('red', 'nonsense'), ('#f00', None), (1, 'nonsense'), (1, 0, 0, 'nonsense')):
+            with self.assertRaisesRegex(DeviceError, r"Alpha values must be numbers \(not %r\)" % (args[-1],)):
+                fill(*args)
         with self.assertRaisesRegex(DeviceError, "takes an image, not a canvas"):
             Pattern(canvas)
 
