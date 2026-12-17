@@ -599,6 +599,29 @@ class TypographyTests(PlotDeviceTestCase):
         with self.assertRaisesRegex(DeviceError, 'no matches for Postscript name "NotAFont-Bold"'):
             font(face='NotAFont-Bold')
 
+    def test_fonts_left_out_of_the_installed_list(self):
+        # macOS loads some fonts its lists omit (Times & Courier, here), and they work wherever a listed one does
+        from plotdevice.lib import foundry
+        for family, face in (('Times', 'Times-Italic'), ('Courier', 'Courier-Oblique')):
+            self.assertEqual(font(family, italic=True).face, face)
+            self.assertEqual(text('x', 10, 10, size=9, plot=False).font().face, face)
+            self.assertGreater(textpath('x', 10, 10, fill='red').bounds.width, 0)
+            font('Helvetica')
+            self.assertEqual(font(face=face).face, face)
+            self.assertEqual(text('x', 10, 10, face=face, plot=False).font().face, face)
+            stylesheet('aside', face=face)
+            self.assertEqual(Font(stylesheet()['aside']).face, face)
+        self.assertIn('Helvetica', fonts())
+        self.assertEqual(fonts(like='helvetica neu'), ['Helvetica Neue'])
+
+        # a face goes by its exact postscript name, not a family, display name, or other capitalization
+        for name in ('NotAFont-Bold', 'Times', 'Helvetica Oblique', 'helvetica'):
+            with self.assertRaisesRegex(DeviceError, 'no matches for Postscript name "%s"' % name):
+                font(face=name)
+            for lookup in (foundry.font_face, foundry.font_family, foundry.font_encoding):
+                with self.assertRaisesRegex(DeviceError, 'no matches for Postscript name'):
+                    lookup(name)
+
     def test_whole_family_names_skip_the_family_list(self):
         from plotdevice.lib import foundry
         foundry.LIBRARY.__init__() # as just imported

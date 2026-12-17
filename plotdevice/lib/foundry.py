@@ -24,10 +24,6 @@ PDLayoutManager = objc.lookUpClass('PDLayoutManager')
 
 # introspection methods for postscript names & families
 
-def font_exists(psname):
-    """Return whether a font exists based on psname"""
-    return psname in LIBRARY.font_names
-
 def font_family(psname):
     """Return family name given a psname"""
     return LIBRARY.parent_fam(psname)
@@ -40,7 +36,7 @@ def font_face(psname):
     """Return a Face tuple given a psname"""
     fam = LIBRARY.parent_fam(psname)
     faces = LIBRARY.list_fam(fam)
-    if psname not in [f.psname for f in faces] and font_exists(psname):
+    if psname not in [f.psname for f in faces]:
         LIBRARY.adopt(psname) # a second copy of an installed style is left out of its family
         faces = LIBRARY.list_fam(fam)
     for face in faces:
@@ -105,10 +101,7 @@ def font_axes(*args, **kwargs):
             print('Font: unknown width "%s"' % spec.pop('width'))
 
     # look for a postscript name passed as `face` or `fontname` and validate it
-    if basis and not font_exists(basis):
-        notfound = 'Font: no matches for Postscript name "%s"'%basis
-        raise DeviceError(notfound)
-    elif basis:
+    if basis:
         # if the psname exists, inherit its attributes
         face = font_face(basis)
         for axis in ('family','weight','width','variant','italic'):
@@ -522,7 +515,6 @@ class Librarian:
     def __init__(self):
         self._fonts = _fm.availableFonts()
         self._families = None # listed on first use, since that takes ~80 ms
-        self._names = None    # every psname, as a set made on first use
         self._members = {} # famname -> [Face(), Face(), ...]
         self._strays = {}  # famname -> member tuples its family list leaves out
         self._parents = {} # psname -> famname
@@ -558,13 +550,6 @@ class Librarian:
         return val
 
     @property
-    def font_names(self):
-        self.refresh()
-        if self._names is None:
-            self._names = frozenset(self._fonts)
-        return self._names
-
-    @property
     def _fams(self):
         if self._families is None:
             self._families = sorted(_fm.availableFontFamilies())
@@ -578,7 +563,11 @@ class Librarian:
     def parent_fam(self, psname):
         self.refresh()
         if psname not in self._parents:
+            # try loading to confirm the face exists (since listing psnames isn't actually exhaustive)
             font = NSFont.fontWithName_size_(psname, 12)
+            if font is None or font.fontName() != psname:
+                notfound = 'Font: no matches for Postscript name "%s"'%psname
+                raise DeviceError(notfound)
             self._parents[psname] = font.familyName()
         return self._parents[psname]
 
@@ -586,6 +575,7 @@ class Librarian:
         """Return encoding name given a psname"""
         self.refresh()
         if psname not in self._enc:
+            self.parent_fam(psname) # make sure it exists
             font = NSFont.fontWithName_size_(psname, 12)
             enc = font.mostCompatibleStringEncoding()
             enc_name = NSString.localizedNameOfStringEncoding_(enc)
@@ -803,7 +793,7 @@ class Librarian:
             self._members[famname] = sorted(fam, key=attrgetter('italic','wid','wgt'))
 
         if names:
-            return [f[0] for f in self._members[famname]]
+            return [f.psname for f in self._members[famname]]
         return self._members[famname]
 
 LIBRARY = Librarian()
