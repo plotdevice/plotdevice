@@ -1020,6 +1020,56 @@ class DrawingTests(PlotDeviceTestCase):
             with self.assertRaises(DeviceError):
                 pattern(*args)
 
+    def test_pattern_blocks_take_transforms(self):
+        # a pattern() can be transformed before, during, or after the block that draws its tile
+        from plotdevice import _ctx
+        def drawn(paint):
+            clear(all)
+            size(100, 100)
+            rect(0, 0, 100, 100, fill=paint)
+            return bytes(_ctx.canvas.commit()._getImageData('png'))
+        with pattern(20, 20).rotate(20).scale(1.5) as before:
+            line(0, 0, 20, 20, stroke='black')
+        with pattern(20, 20) as during:
+            during.rotate(20).scale(1.5)
+            line(0, 0, 20, 20, stroke='black')
+        with pattern(20, 20) as after:
+            line(0, 0, 20, 20, stroke='black')
+        self.assertNotEqual(drawn(before), drawn(after))
+        after.rotate(20).scale(1.5)
+        self.assertEqual(drawn(before), drawn(after))
+        self.assertEqual(drawn(during), drawn(after))
+
+    def test_empty_patterns_are_transparent(self):
+        # a pattern with no tile to show acts as a clear color until its block draws one
+        from plotdevice import _ctx
+        with pattern(20, 20) as unused:
+            pass
+        with pattern() as flat: # its bounds have no height
+            line(0, 0, 10, 0, stroke='black')
+        tile = pattern(20, 20).rotate(20)
+        spare = tile.copy()
+        for empty in [tile, spare, unused, flat]:
+            self.assertEqual((fill(empty).a, stroke(empty).a, background(empty).a), (0, 0, 0))
+        rotate(10)
+        outer = _ctx.canvas, _ctx._transform
+        with self.assertRaises(ZeroDivisionError):
+            with tile:
+                rect(0, 0, 10, 10)
+                1 / 0
+        self.assertEqual(fill(tile).a, 0) # left empty by the error
+        for drawn in [tile, spare]:
+            with drawn:
+                rect(0, 0, 10, 10)
+            self.assertIsInstance(fill(drawn), Pattern)
+            self.assertEqual(list(drawn.transform.matrix), list(Transform().rotate(20).matrix))
+        self.assertIs(_ctx.canvas, outer[0])
+        self.assertIs(_ctx._transform, outer[1])
+        self.assertEqual(len(_ctx.canvas), 0)
+        with self.assertRaisesRegex(DeviceError, r'fill\(\) and stroke\(\)'):
+            with tile:
+                pass
+
     def test_vector_patterns_stay_vectors_in_pdfs(self):
         # svg, pdf & pattern() tiles draw their shapes rather than a bitmap
         import re

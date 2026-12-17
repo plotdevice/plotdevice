@@ -879,40 +879,7 @@ class Context:
         """Make a Pattern from a file, Image, or Bezier (or draw its tile in a `with` block)"""
         if args and not numlike(args[0]):
             return Pattern(*args, width=width, height=height, x=x, y=y)
-        width, height = Pattern._dimensions(args, width, height)
-        if width is None or height is None:
-            width = height = height if width is None else width # map single dimensions to a square region
-        return self._pattern_block(width, height, x, y)
-
-    @contextmanager
-    def _pattern_block(self, width, height, x, y):
-        tile = Canvas(self.canvas.width, self.canvas.height, self.canvas.unit) # use the main canvas's size, so WIDTH & HEIGHT don't change
-        tile.background = None
-        swatch = Pattern.__new__(Pattern) # filled in once the tile is drawn
-
-        # draw into the tile in its own coordinates, keeping the rest of the graphics state
-        rollback = dict(canvas=self.canvas, _path=self._path, _transform=self._transform, _transformmode=self._transformmode)
-        self.canvas, self._path, self._transform = tile, None, Transform()
-        try:
-            yield swatch
-        finally:
-            for attr, val in rollback.items():
-                setattr(self, attr, val)
-
-        swatch._image = Snapshot(tile) # placed by the outer transform
-        swatch._image.transformmode = CORNER # at the tiling's origin
-
-        # if size is undefined, use the tile content's bounds
-        basis = tile.unit.basis
-        if width is None:
-            frame = swatch._image._canvas
-            origin, size = frame._extent(frame.grobs) # in canvas units
-            (ox, oy), size = origin * basis, size * basis
-        else:
-            (ox, oy), size = (0, 0), Size(width * basis, height * basis)
-        swatch._image.x = ox / basis if x is None else x
-        swatch._image.y = oy / basis if y is None else y
-        swatch._transform, swatch._size, swatch._origin = Transform(), size, (ox, oy)
+        return Pattern(None, *args, width=width, height=height, x=x, y=y)
 
     def _color_arg(self, args, kwargs=None, for_command=None):
         # the Pattern, Gradient, or Color a background(), fill(), or stroke() call describes
@@ -929,6 +896,8 @@ class Context:
             if not alone:
                 badimage = "%s() takes an image as its only argument" % for_command
                 raise DeviceError(badimage)
+            if isinstance(src, Pattern) and src._image is None:
+                return Color(None) # an empty pattern has nothing to tile
             if is_image:
                 self.canvas.clear(src) # remove the image drawn as a side effect by `image(pth)`
             return Pattern(src) # make sure each use of a Pattern gets its own rollback

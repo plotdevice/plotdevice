@@ -12,7 +12,7 @@ from ..lib.cocoa import *
 from plotdevice import DeviceError
 from ..util import _copy_attr, _copy_attrs, _flatten, trim_zeroes, rsrc_path, numlike
 from .. import gfx
-from .geometry import Transform
+from .geometry import Transform, Size, CORNER
 from .profiles import RGB, HSV, HSB, CMYK, GREY, P3, SRGB, REC709, REC2020, GRACOL, GRACOL_UNCOATED, SWOP, FOGRA39, FOGRA47, \
                       Profile, Press
 
@@ -662,13 +662,20 @@ class Pattern:
         from .image import Image, Snapshot
         from .bezier import Bezier
         width, height = Pattern._dimensions(size, width, height)
-        if isinstance(src, Bezier):
-            # tile the path at its bounds, scaled to the width or height
-            shape = src.copy()
-            shape.fit(width=width, height=height)
-            with _ctx._pattern_block(None, None, x, y) as tile:
-                _ctx.plot(shape)
-            src, width, height, x, y = tile, None, None, None, None # already sized & placed
+        empty = isinstance(src, Pattern) and src._image is None
+        if src is None or empty or isinstance(src, Bezier):
+            self._image, self._transform, self._placement = None, Transform(), (width, height, x, y)
+            if empty:
+                # empty until content is added in a with-block
+                self._transform, self._placement = src._transform.copy(), src._placement
+            elif isinstance(src, Bezier):
+                # tile the path at its bounds, scaled to the width or height
+                shape = src.copy()
+                shape.fit(width=width, height=height)
+                self._placement = None, None, x, y
+                with self:
+                    _ctx.plot(shape)
+            return
         elif isinstance(src, Snapshot) or hasattr(src, 'commit'):
             notimage = "Pattern() takes an image, not a canvas"
             raise DeviceError(notimage)
@@ -913,24 +920,61 @@ class Pattern:
             CGContextDrawImage(port, box, CGImageCreateWithImageInRect(field, ((bx - ax, (ay + ah) - (by + bh)), (bw, bh))))
         CGContextRestoreGState(port)
 
-    # fill() and stroke() both cache the previous canvas state by creating a _rollback attr.
-    # act as a context manager if there's a fill/stroke state to revert to at the end of the block.
     def __enter__(self):
-        if not hasattr(self, '_rollback'):
+        if self._image is None:
+            # handle `with pattern()`, defining the stamp with the block's drawing commands
+            from .canvas import Canvas
+            tile = Canvas(_ctx.canvas.width, _ctx.canvas.height, _ctx.canvas.unit) # use the main canvas's size, so WIDTH & HEIGHT don't change
+            tile.background = None
+            self._rollback = {attr:getattr(_ctx, attr) for attr in ['canvas', '_path', '_transform', '_transformmode']}
+            _ctx.canvas, _ctx._path, _ctx._transform = tile, None, Transform()
+        elif hasattr(self, '_rollback'):
+            # handle `fill(pat)` or `stroke(pat)`, caching _rollback state to be restored at the end of the block
+            param = next(iter(self._rollback))
+            statevar = {"fill":"_fillcolor", "stroke":"_strokecolor"}[param]
+            if getattr(_ctx, statevar) is not self._installed:
+                # reapply if the state has moved on
+                self._rollback = {param:getattr(_ctx, statevar)}
+                setattr(_ctx, statevar, self._installed)
+        else:
             badcontext = 'the with-statement can only be used with fill() and stroke(), not arbitrary colors'
             raise DeviceError(badcontext)
-        param = next(iter(self._rollback))
-        statevar = {"fill":"_fillcolor", "stroke":"_strokecolor"}[param]
-        if getattr(_ctx, statevar) is not self._installed:
-            # reapply if the state has moved on
-            self._rollback = {param:getattr(_ctx, statevar)}
-            setattr(_ctx, statevar, self._installed)
         return self
 
     def __exit__(self, type, value, tb):
-        for param, val in self._rollback.items():
-            statevar = {"fill":"_fillcolor", "stroke":"_strokecolor"}[param]
-            setattr(_ctx, statevar, val)
+        if self._image is None:
+            from .image import Snapshot
+            tile = _ctx.canvas
+            for attr, val in self._rollback.items():
+                setattr(_ctx, attr, val)
+            del self._rollback
+            if type is not None:
+                return
+
+            image = Snapshot(tile) # placed by the outer transform
+            image.transformmode = CORNER # at the tiling's origin
+
+            # if size is undefined, use the tile content's bounds
+            basis = tile.unit.basis
+            frame = image._canvas
+            width, height, x, y = self._placement
+            if width is None and height is None:
+                origin, size = frame._extent(frame.grobs) # in canvas units
+                (ox, oy), size = origin * basis, size * basis
+            else:
+                # map single dimensions to a square region
+                (ox, oy), size = (0, 0), Size((height if width is None else width) * basis, (width if height is None else height) * basis)
+            image.x = ox / basis if x is None else x
+            image.y = oy / basis if y is None else y
+
+            # a tile with nothing to show leaves the pattern empty
+            if frame.grobs and size.w and size.h:
+                self._image, self._size, self._origin = image, size, (ox, oy)
+        else:
+            # restore the _rollback state from before the `fill(pat)`/`stroke(pat)`
+            for param, val in self._rollback.items():
+                statevar = {"fill":"_fillcolor", "stroke":"_strokecolor"}[param]
+                setattr(_ctx, statevar, val)
 
     def copy(self):
         return Pattern(self)
