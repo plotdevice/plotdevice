@@ -667,7 +667,6 @@ class CanvasTests(PlotDeviceTestCase):
             size(4, 3, inch)
             background('green')
             fill('yellow')
-            stylesheet('loud', size=40)
             plot(False)
             plot(oval(0, 0, 1, 1))
         def restored(how):
@@ -675,7 +674,6 @@ class CanvasTests(PlotDeviceTestCase):
             self.assertEqual(canvas.background, Color('red'), how)
             self.assertEqual(fill(), Color('blue'), how)
             self.assertEqual(tuple(canvas), outer, how)
-            self.assertNotIn('loud', stylesheet(), how)
             self.assertTrue(_ctx._autoplot, how)
         with tempfile.TemporaryDirectory() as tmp:
             with export(os.path.join(tmp, 'block.png')):

@@ -73,6 +73,18 @@ class ModuleTests(PlotDeviceTestCase):
             check_output([sys.executable, '-m', 'plotdevice', script, '--export', os.path.join(tmp, 'one-{3}.png'), '--frames', '7-7'], stderr=STDOUT, cwd=sdist_path)
             self.assertTrue(os.path.exists(os.path.join(tmp, 'one-007.png')))
 
+    def test_stylesheet_lasts_for_the_run(self):
+        # styles from the script's body and setup() reach every frame, and each run starts without them
+        from plotdevice.run.sandbox import Sandbox
+        vm = Sandbox()
+        vm.source = "seen = [sorted(stylesheet())]\nstylesheet('top', italic=True)\n" \
+                    "def setup():\n    stylesheet('set', weight='bold')\n" \
+                    "def draw():\n    seen.append(sorted(stylesheet()))\n"
+        for _ in range(2):
+            for method in (None, 'setup', 'draw', 'draw'):
+                self.assertTrue(vm.run(method).ok)
+            self.assertEqual(vm.namespace['seen'], [[], ['set', 'top'], ['set', 'top']])
+
     @unittest.skipUnless(plotdevice.free_threaded, 'needs a free-threaded build')
     def test_cli_gil(self):
         # the free-threaded cli relaunches with -X gil=0

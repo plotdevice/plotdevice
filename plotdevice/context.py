@@ -25,7 +25,7 @@ GridUnits = namedtuple('GridUnits', ['unit', 'dpx', 'to_px', 'from_px'])
 
 ### NSGraphicsContext wrapper (whose methods are the business-end of the user-facing API) ###
 class Context:
-    _state_vars = '_output', '_colormode', '_colorrange', '_colorspace', '_fillcolor', '_strokecolor', '_penstyle', '_font', '_stylesheet', '_effects', '_path', '_autoclosepath', '_autoplot', '_grid', '_transform', '_transformmode', '_ccw', '_thetamode', '_transformstack', '_params', '_vars'
+    _state_vars = '_output', '_colormode', '_colorrange', '_colorspace', '_fillcolor', '_strokecolor', '_penstyle', '_font', '_effects', '_path', '_autoclosepath', '_autoplot', '_grid', '_transform', '_transformmode', '_ccw', '_thetamode', '_transformstack', '_params', '_vars'
 
     def __init__(self, canvas=None, ns=None):
         """Initializes the context.
@@ -73,6 +73,9 @@ class Context:
         # default output colorspace
         self._output = Output.working(RGB)
 
+        # start with an empty set of text styles
+        self._stylesheet = Stylesheet()
+
     def _resetContext(self):
         """Do a thorough reset of all the state variables"""
         self._activate()
@@ -96,8 +99,7 @@ class Context:
         # compositing effects (blend, alpha, and shadow)
         self._effects = Effect()
 
-        # type styles
-        self._stylesheet = Stylesheet()
+        # typography
         self._font = Font(None)
 
         # bezier construction internals
