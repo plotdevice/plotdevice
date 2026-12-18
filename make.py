@@ -10,7 +10,7 @@ Subcommands:
     clean        remove build artifacts
     distclean    also remove the embedded Python frameworks and deps/local
 """
-import argparse, os, sys, json, plistlib, tempfile
+import argparse, os, re, sys, json, plistlib, tempfile
 from glob import glob
 from shutil import rmtree, copy
 from subprocess import call, run, Popen, PIPE
@@ -274,8 +274,8 @@ def cmd_py2app(args):
 ## Packaging Commands (really only useful to the maintainer) ##
 
 def cmd_dist(args):
-    import plotdevice
-    VERSION = plotdevice.__version__
+    with open('plotdevice/__init__.py', encoding='utf-8') as f:
+        VERSION = re.search(r"^__version__ = '(.+)'$", f.read(), re.M).group(1)
 
     APP = 'dist/PlotDevice.app'
     ZIP = 'dist/PlotDevice_app-%s.zip' % VERSION
@@ -310,44 +310,55 @@ def cmd_dist(args):
     rmtree(join(SPARKLE, 'Versions/B/XPCServices'))
     os.unlink(join(SPARKLE, 'XPCServices'))
 
-    # code-sign the app and embedded frameworks, then verify
-    def codesign(root, name=None, exec_=False, entitlement=False):
-        test = []
-        if name:
-            test += ['-name', name]
-        if exec_:
-            test += ['-perm', '-u=x']
+    def codesign(*paths, entitlements=False):
+        cmd = ['codesign', '--strict', '--timestamp', '-o', 'runtime', '-f', '-v', '-s', 'Developer ID Application']
+        if entitlements:
+            cmd += ['--entitlements', 'app/PlotDevice.entitlements']
+        spawn([*cmd, *paths])
 
-        codesign_cmd = ['codesign', '--deep', '--strict', '--timestamp', '-o', 'runtime', '-f', '-v', '-s', 'Developer ID Application']
-        if entitlement:
-            codesign_cmd += ['--entitlements', 'app/PlotDevice.entitlements']
-
-        if test:
-            spawn(['find', root, '-type', 'f', *test, '-exec', *codesign_cmd, "{}", ";"])
-        else:
-            spawn([*codesign_cmd, root])
-
+    MACH_O = {b'\xca\xfe\xba\xbe', b'\xcf\xfa\xed\xfe', b'\xce\xfa\xed\xfe'} # universal, 64-bit & 32-bit headers
     for framework in ('Python', 'PythonT'):
         PYTHON = join(APP, 'Contents/Frameworks/%s.framework' % framework)
-        codesign('%s/Versions/Current/lib' % PYTHON, name="*.dylib")
-        codesign('%s/Versions/Current/lib' % PYTHON, name="*.o")
-        codesign('%s/Versions/Current/lib' % PYTHON, name="*.a")
-        codesign('%s/Versions/Current/lib' % PYTHON, exec_=True)
-        codesign('%s/Versions/Current/bin' % PYTHON, exec_=True)
-        codesign('%s/Versions/Current/bin' % PYTHON, name="python3.*", entitlement=True)
-        codesign('%s/Versions/Current/Resources/Python.app' % PYTHON, entitlement=True)
+        CURRENT = join(PYTHON, 'Versions/Current')
+
+        # drop the un-signable static library & object file meant for embedding python
+        for static in glob(join(CURRENT, 'lib/python3.*/config-*/*.[ao]')):
+            os.remove(static)
+
+        # sign binaries in lib & bin, but only give entitlements to the interpreters
+        libraries, interpreters = [], []
+        for subdir in ('lib', 'bin'):
+            for dirpath, _, filenames in os.walk(join(CURRENT, subdir)):
+                for fn in filenames:
+                    pth = join(dirpath, fn)
+                    if os.path.islink(pth):
+                        continue
+                    with open(pth, 'rb') as f:
+                        if f.read(4) not in MACH_O:
+                            continue
+                    (interpreters if subdir == 'bin' else libraries).append(pth)
+        codesign(*libraries)
+        codesign(*interpreters, entitlements=True)
+        codesign(join(CURRENT, 'Resources/Python.app'), entitlements=True)
         codesign(PYTHON)
 
-    codesign('%s/Versions/B/Autoupdate' % SPARKLE)
-    codesign('%s/Versions/B/Updater.app' % SPARKLE)
+    codesign(join(SPARKLE, 'Versions/B/Autoupdate'), join(SPARKLE, 'Versions/B/Updater.app'))
     codesign(SPARKLE)
 
-    codesign(APP, entitlement=True)
-    spawn(['codesign', '--verify', '--deep', '-vv', APP])
+    codesign(APP, entitlements=True)
+    spawn(['codesign', '--verify', '--deep', '--strict', '-vv', APP])
 
     # create versioned zipfile of the app & notarize it
     spawn(['ditto', '-ck', '--keepParent', APP, ZIP])
     spawn(['xcrun', 'notarytool', 'submit', ZIP, '--keychain-profile', 'AC_NOTARY', '--wait'])
+
+    # check the submit result and display any errors
+    history = run(['xcrun', 'notarytool', 'history', '--keychain-profile', 'AC_NOTARY', '--output-format', 'json'], check=True, capture_output=True, text=True)
+    latest = json.loads(history.stdout)['history'][0]
+    if latest['status'] != 'Accepted':
+        spawn(['xcrun', 'notarytool', 'log', latest['id'], '--keychain-profile', 'AC_NOTARY'])
+        rejected = "Notarization of %s was %s" % (latest['name'], latest['status'].lower())
+        sys.exit(rejected)
 
     # staple notarization ticket and regenerate zip
     spawn(['xcrun', 'stapler', 'staple', APP])

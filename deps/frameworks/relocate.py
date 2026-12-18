@@ -185,14 +185,15 @@ def main(framework):
     if not os.path.exists(os.path.join(versions, 'Current')):
         os.symlink(version, os.path.join(versions, 'Current'))
 
-    # python.org's PythonT.framework names its library "Python", but Xcode uses this to find it when embedding
-    plist_path = os.path.join(versions, version, 'Resources/Info.plist')
-    with open(plist_path, 'rb') as f:
-        info = plistlib.load(f)
-    if info.get('CFBundleExecutable') != name:
-        info['CFBundleExecutable'] = name
-        with open(plist_path, 'wb') as f:
-            plistlib.dump(info, f)
+    # point the CFBundleExecutable for Python.framework and Python.app at their actual binaries
+    for plist_path in ('Resources/Info.plist', 'Resources/Python.app/Contents/Info.plist'):
+        plist_path = os.path.join(versions, version, plist_path)
+        with open(plist_path, 'rb') as f:
+            info = plistlib.load(f)
+        if info.get('CFBundleExecutable') != name:
+            info['CFBundleExecutable'] = name
+            with open(plist_path, 'wb') as f:
+                plistlib.dump(info, f)
 
 
 if __name__ == '__main__':
