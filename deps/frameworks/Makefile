@@ -31,7 +31,8 @@ PythonT.framework: PY = python3t
 # PythonT borrows OpenSSL, zstd & ncurses from Python
 PythonT.framework: Python.framework
 
-Python.framework PythonT.framework: %.framework:
+Python.framework PythonT.framework: %.framework: requirements.txt
+	if [ -e $@ ]; then trash $@; fi # rebuilds start from scratch
 	$(MAKE) $(PYTHON_PKG)
 	pkgutil --expand $(PYTHON_PKG) $@.pkg
 	ditto -xz $@.pkg/$*_Framework.pkg/Payload $@
