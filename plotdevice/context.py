@@ -1289,9 +1289,15 @@ class Context:
         stylesheet("stylename", None)
            To delete a style, pass None along with the style name
 
+        stylesheet(all, None)
+           To delete every style, pass `all` instead of a specific name
+
         stylesheet("stylename")
             When called with a style name and no other arguments, returns a dictionary with the
             specification for the style (or None if it doesn't exist).
+
+        stylesheet(all)
+            Returns a dictionary of every style's specification, with the style names as its keys
 
         stylesheet()
             With no arguments, returns the context's Stylesheet object for you to monkey with directly.

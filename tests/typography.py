@@ -568,6 +568,25 @@ class TypographyTests(PlotDeviceTestCase):
         self.assertEqual(list(t.stylesheet), [])
         self.assertEqual(sorted(stylesheet()), ['b', 'i'])
 
+        # deleting every style leaves existing text alone
+        u = text(10, 10, xml='<b>x</b>', plot=False)
+        stylesheet(all, None)
+        self.assertEqual(sorted(u.stylesheet), ['b', 'i'])
+
+    def test_stylesheet_all(self):
+        stylesheet('b', weight='bold')
+        stylesheet('i', italic=True)
+        before = stylesheet('b')
+        everything = stylesheet(all)
+        self.assertEqual(sorted(everything), ['b', 'i'])
+        everything['b']['weight'] = 'light'
+        self.assertEqual(stylesheet('b'), before)
+
+        self.assertEqual(stylesheet(all, None), {})
+        self.assertEqual(list(stylesheet()), [])
+        with self.assertRaises(DeviceError):
+            stylesheet(all, italic=True)
+
     def test_font_weights_before_partial_family_names(self):
         # 'bold' is a weight, not part of "Arial Rounded MT Bold"
         self.assertEqual(font('Helvetica', 'bold').weight, 'Bold')

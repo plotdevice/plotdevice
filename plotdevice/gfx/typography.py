@@ -356,6 +356,8 @@ class Stylesheet:
         return len(self._styles)
 
     def __getitem__(self, key):
+        if key is all:
+            return {name:dict(spec) for name, spec in self._styles.items()}
         item = self._styles.get(key)
         return dict(item) if item else None
 
@@ -369,7 +371,9 @@ class Stylesheet:
             raise DeviceError(badtype)
 
     def __delitem__(self, key):
-        if key in self._styles:
+        if key is all:
+            self._styles = {}
+        elif key in self._styles:
             self._styles = {k:v for k,v in self._styles.items() if k != key}
 
     def copy(self):
@@ -385,6 +389,9 @@ class Stylesheet:
         if not kwargs and any(a in (None,'inherit') for a in args[:1]):
             del self[name]
         elif args or kwargs:
+            if name is all:
+                unnamed = "stylesheet(all, ...) only takes None, to delete every style"
+                raise DeviceError(unnamed)
             spec = {}
             spec.update(self._styles.get( kwargs.get('style'), {} ))
             spec.update(fontspec(*args, **kwargs))
