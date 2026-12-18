@@ -97,6 +97,9 @@ def cmd_dev(args):
             with open(join(site_packages, '00-pycache-prefix.pth'), 'w') as f:
                 f.write('import sys; sys.pycache_prefix = %r\n' % join(ROOT, venv_dir, 'pycache'))
         print("\nA local development environment has been set up in %s" % venv_dir)
+    else:
+        # if the venv already exists, just rebuild the extension
+        spawn([join(venv_dir, 'bin/python3'), 'setup.py', 'build_ext', '--inplace'])
 
     shell = basename(os.environ.get('SHELL', ''))
     activate = {'fish':'activate.fish', 'csh':'activate.csh', 'tcsh':'activate.csh'}.get(shell, 'activate')
