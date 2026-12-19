@@ -61,6 +61,9 @@ class Context:
         self._ns.update( (a,getattr(self,a)) for a in dir(self) if not a.startswith('_') )
         self._ns["_ctx"] = self
 
+        # set placeholder mouse & keyboard state so headless runs aren't missing symbols
+        self._ns.update(MOUSEX=0, MOUSEY=0, mousedown=False, keydown=False, key=None, keycode=None)
+
         # clear the canvas and reset the dims/background
         self.canvas.reset()
         self.canvas.background = Color(1.0)
