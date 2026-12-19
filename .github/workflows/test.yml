@@ -13,7 +13,7 @@ jobs:
     steps:
     - name: Checkout repository
       id: repo
-      uses: actions/checkout@v3
+      uses: actions/checkout@v7
 
     - name: Add missing setuptools
       run: brew install python-setuptools

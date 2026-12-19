@@ -1,0 +1,159 @@
+name: Build release assets
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  preflight:
+    name: Determine what needs to be built
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.missing.outputs.version }}
+      app: ${{ steps.missing.outputs.app }}
+      packages: ${{ steps.missing.outputs.packages }}
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v7
+
+    - name: Compare the draft release's assets to the full set
+      id: missing
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        VERSION=$(sed -n "s/^__version__ = '\(.*\)'$/\1/p" plotdevice/__init__.py)
+        WHEELS=$(sed -n 's/^build = "\(.*\)"$/\1/p' pyproject.toml | wc -w)
+        DRAFT=$(gh release view "v$VERSION" --json isDraft,targetCommitish,assets)
+
+        # build only into a draft made by `make.py release` for the commit being built
+        if [[ $(jq -r .isDraft <<< "$DRAFT") != true ]]; then
+          echo "::error::v$VERSION isn't a draft release (run \`make.py release\` to create one)"; exit 1
+        fi
+        TARGET=$(jq -r .targetCommitish <<< "$DRAFT")
+        if [[ $TARGET != $GITHUB_SHA ]]; then
+          echo "::error::the v$VERSION draft targets $TARGET, but this build is of $GITHUB_SHA"; exit 1
+        fi
+
+        # list the jobs whose assets are missing
+        ASSETS=$(jq -r '.assets[].name' <<< "$DRAFT")
+        APP=false
+        grep -qx "PlotDevice_app-$VERSION.zip" <<< "$ASSETS" && grep -qx release.json <<< "$ASSETS" || APP=true
+        PACKAGES=false
+        grep -qx "plotdevice-$VERSION.tar.gz" <<< "$ASSETS" && [[ $(grep -c '\.whl$' <<< "$ASSETS") -ge $WHEELS ]] || PACKAGES=true
+        echo "version=$VERSION" | tee -a "$GITHUB_OUTPUT"
+        echo "app=$APP" | tee -a "$GITHUB_OUTPUT"
+        echo "packages=$PACKAGES" | tee -a "$GITHUB_OUTPUT"
+
+  app:
+    name: Build, sign & notarize the app
+    needs: preflight
+    if: ${{ needs.preflight.outputs.app == 'true' }}
+    runs-on: macos-latest
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v7
+      with:
+        fetch-depth: 0 # make.py dist sets the app's build number (r<commits>) from the full history
+
+    - name: Set up the signing keychain and notary profile
+      env:
+        DEVID_CERT_P12: ${{ secrets.DEVID_CERT_P12 }}
+        DEVID_CERT_PASSWORD: ${{ secrets.DEVID_CERT_PASSWORD }}
+        CI_KEYCHAIN_PASSWORD: ${{ secrets.CI_KEYCHAIN_PASSWORD }}
+        NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
+        NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+        NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+      run: |
+        KEYCHAIN=$RUNNER_TEMP/signing.keychain-db
+        security create-keychain -p "$CI_KEYCHAIN_PASSWORD" "$KEYCHAIN"
+        security set-keychain-settings -lut 21600 "$KEYCHAIN"
+        security unlock-keychain -p "$CI_KEYCHAIN_PASSWORD" "$KEYCHAIN"
+        security list-keychain -d user -s "$KEYCHAIN"
+        security default-keychain -s "$KEYCHAIN"
+
+        # the developer id certificate & private key, usable by codesign without a prompt
+        echo -n "$DEVID_CERT_P12" | base64 --decode -o "$RUNNER_TEMP/devid.p12"
+        security import "$RUNNER_TEMP/devid.p12" -P "$DEVID_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+        security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$CI_KEYCHAIN_PASSWORD" "$KEYCHAIN" > /dev/null
+
+        # the AC_NOTARY profile make.py dist submits with
+        echo -n "$NOTARY_KEY_P8" | base64 --decode -o "$RUNNER_TEMP/notary.p8"
+        xcrun notarytool store-credentials AC_NOTARY --key "$RUNNER_TEMP/notary.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID"
+        rm "$RUNNER_TEMP/devid.p12" "$RUNNER_TEMP/notary.p8"
+
+    - name: Build, sign & notarize
+      env:
+        SPARKLE_ED_KEY: ${{ secrets.SPARKLE_ED_KEY }}
+      run: python3 make.py dist
+
+    - name: Add to release
+      env:
+        GH_TOKEN: ${{ github.token }}
+        VERSION: ${{ needs.preflight.outputs.version }}
+      run: gh release upload "v$VERSION" "dist/PlotDevice_app-$VERSION.zip" dist/release.json --clobber
+
+  packages:
+    name: Build wheels & sdist
+    needs: preflight
+    if: ${{ needs.preflight.outputs.packages == 'true' }}
+    runs-on: macos-latest
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v7
+
+    - name: Build wheels
+      uses: pypa/cibuildwheel@v4
+      with:
+        output-dir: dist
+
+    - name: Build sdist
+      run: pipx run build --sdist --outdir dist
+
+    - name: Add to release
+      env:
+        GH_TOKEN: ${{ github.token }}
+        VERSION: ${{ needs.preflight.outputs.version }}
+      run: |
+        pipx run twine check dist/*
+        gh release upload "v$VERSION" dist/*.whl dist/*.tar.gz --clobber
+
+  verify:
+    name: Verify release assets
+    needs: [preflight, app, packages]
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v7
+
+    # the same checks preflight makes, so the draft can't be published with an incomplete set
+    - name: Check the draft has every asset
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        VERSION: ${{ needs.preflight.outputs.version }}
+      run: |
+        WHEELS=$(sed -n 's/^build = "\(.*\)"$/\1/p' pyproject.toml | wc -w)
+        DRAFT=$(gh release view "v$VERSION" --json assets)
+        ASSETS=$(jq -r '.assets[].name' <<< "$DRAFT")
+        for asset in "PlotDevice_app-$VERSION.zip" release.json "plotdevice-$VERSION.tar.gz"; do
+          grep -qx "$asset" <<< "$ASSETS" || { echo "::error::v$VERSION is missing $asset"; exit 1; }
+        done
+        FOUND=$(grep -c '\.whl$' <<< "$ASSETS")
+        if [[ $FOUND -lt $WHEELS ]]; then
+          echo "::error::v$VERSION has $FOUND of $WHEELS wheels"; exit 1
+        fi
+
+        # release.json has to describe the zip it sits beside, signature included
+        gh release download "v$VERSION" -p release.json -O "$RUNNER_TEMP/release.json"
+        ZIP_BYTES=$(jq -r --arg zip "PlotDevice_app-$VERSION.zip" '.assets[] | select(.name == $zip) | .size' <<< "$DRAFT")
+        jq -e --arg version "$VERSION" --argjson bytes "$ZIP_BYTES" \
+          '.version == $version and .bytes == $bytes and (.edSignature | length > 0)' "$RUNNER_TEMP/release.json" > /dev/null \
+          || { echo "::error::release.json doesn't match the zip (or has no edSignature)"; exit 1; }
+        echo "v$VERSION has the app, release.json, the sdist, and $FOUND wheels"

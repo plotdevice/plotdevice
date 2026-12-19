@@ -1,40 +1,24 @@
 name: Publish to PyPI
 on:
-  workflow_dispatch:
   release:
     types: [published]
 
 jobs:
   publish:
     name: Publish to PyPI
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write # pypi trusted publishing
+      contents: read
 
     steps:
-    - name: Checkout repository
-      uses: actions/checkout@v3
-
-    - name: Install build dependencies
-      run: pip3 install -U pip wheel twine build setuptools
-
-    - name: Install PlotDevice and run tests
-      run: |
-        pip3 install .
-        python3 -m tests
-
-    - name: Build Wheels
-      uses: pypa/cibuildwheel@v4
-      with:
-        output-dir: dist
-
-    - name: Build Source Distribution
-      run: |
-        python3 -m build --sdist
+    # upload exactly the files build.yml added to the release (rcs and finals alike)
+    - name: Collect the release's wheels & sdist
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TAG: ${{ github.event.release.tag_name }}
+      run: gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p '*.whl' -p '*.tar.gz' -D dist
 
     - name: Upload to PyPI
-      env:
-        TWINE_USERNAME: __token__
-        TWINE_PASSWORD: ${{ secrets.PYPI_TOKEN }}
-        TWINE_NON_INTERACTIVE: 1
-      run: |
-        twine check dist/*
-        twine upload dist/*
+      uses: pypa/gh-action-pypi-publish@release/v1

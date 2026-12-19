@@ -6,6 +6,8 @@ Subcommands:
     app          build PlotDevice.app (requires full Xcode install
     py2app       build PlotDevice.app via py2app (requires Xcode command line tools)
     dist         build app (codesigned, notarized, & zipped) and update release.json
+    bump         set a new version number in plotdevice/__init__.py and CHANGES.md
+    release      draft a GitHub release for the current version and start its CI build
     icon         regenerate app/Resources/Assets.car from app/art/PlotDevice-app.icon
     clean        remove build artifacts
     distclean    also remove the embedded Python frameworks and deps/local
@@ -66,6 +68,26 @@ def timestamp():
 
 def spawn(cmd, **kwargs):
     run(cmd, check=True, **kwargs)
+
+# release versions are X.Y.Z or X.Y.ZrcN
+VERSION_FORMAT = re.compile(r'^(\d+)\.(\d+)\.(\d+)(?:rc(\d+))?$')
+
+def version_key(version):
+    major, minor, patch, rc = VERSION_FORMAT.match(version).groups()
+    return (int(major), int(minor), int(patch), int(rc) if rc else float('inf'))
+
+def read_version():
+    with open('plotdevice/__init__.py', encoding='utf-8') as f:
+        return re.search(r"^__version__ = '(.+)'$", f.read(), re.M).group(1)
+
+# CHANGES.md headings are `PlotDevice <version> (<date>)` over a line of dashes (with the date optional)
+CHANGELOG_HEADING = re.compile(r'^PlotDevice (\S+)(?: \(.*\))?\n-+\n', re.M)
+
+def changelog_entry():
+    """The version and notes of the topmost entry in CHANGES.md"""
+    with open('CHANGES.md', encoding='utf-8') as f:
+        _, version, notes, *_ = CHANGELOG_HEADING.split(f.read())
+    return version, notes.strip()
 
 
 ## Subcommands ##
@@ -277,8 +299,7 @@ def cmd_py2app(args):
 ## Packaging Commands (really only useful to the maintainer) ##
 
 def cmd_dist(args):
-    with open('plotdevice/__init__.py', encoding='utf-8') as f:
-        VERSION = re.search(r"^__version__ = '(.+)'$", f.read(), re.M).group(1)
+    VERSION = read_version()
 
     APP = 'dist/PlotDevice.app'
     ZIP = 'dist/PlotDevice_app-%s.zip' % VERSION
@@ -367,8 +388,12 @@ def cmd_dist(args):
     spawn(['xcrun', 'stapler', 'staple', APP])
     spawn(['ditto', '-ck', '--keepParent', APP, ZIP])
 
-    # sign the final zip so sparkle will accept it as an update
-    signed = run(['deps/frameworks/sparkle-bin/sign_update', '-p', ZIP], check=True, capture_output=True, text=True)
+    # sign the final zip so sparkle will accept it as an update (in CI, with the key from SPARKLE_ED_KEY)
+    sign_update = ['deps/frameworks/sparkle-bin/sign_update', '-p', ZIP]
+    ed_key = os.environ.get('SPARKLE_ED_KEY')
+    if ed_key:
+        sign_update += ['--ed-key-file', '-']
+    signed = run(sign_update, input=ed_key, check=True, capture_output=True, text=True)
 
     # write out the release metadata for plotdevice-site to consume/merge
     with open('dist/release.json', 'w') as f:
@@ -378,6 +403,117 @@ def cmd_dist(args):
         json.dump(release, f)
 
     print("\nBuilt PlotDevice.app, %s, and release.json in ./dist" % basename(ZIP))
+
+
+def cmd_bump(args):
+    from datetime import datetime
+    current, version = read_version(), args.version
+    if not VERSION_FORMAT.match(version):
+        invalid = "Not a release version: %r (use X.Y.Z or X.Y.ZrcN)" % version
+        sys.exit(invalid)
+    if version_key(version) <= version_key(current):
+        stale = "%s isn't newer than the current version (%s)" % (version, current)
+        sys.exit(stale)
+    if input("Update %s -> %s? [y/N] " % (current, version)).lower() != 'y':
+        sys.exit(1)
+
+    # make the bump in a fresh change
+    fresh = run(['jj', 'log', '--no-graph', '-r', '@', '-T', 'if(empty && description == "", "fresh")'], check=True, capture_output=True, text=True)
+    if fresh.stdout != 'fresh':
+        spawn(['jj', 'new', '--quiet'])
+
+    with open('plotdevice/__init__.py', encoding='utf-8') as f:
+        source = f.read()
+    with open('plotdevice/__init__.py', 'w', encoding='utf-8') as f:
+        f.write(re.sub(r"^__version__ = '.+'$", "__version__ = '%s'" % version, source, count=1, flags=re.M))
+
+    # rcs and their final share a CHANGES.md entry, so retitle it or start a new one
+    heading = 'PlotDevice %s (%s)' % (version, datetime.now().strftime('%-d %b %Y'))
+    heading += '\n' + '-' * len(heading) + '\n'
+    with open('CHANGES.md', encoding='utf-8') as f:
+        changes = f.read()
+    top_version, _ = changelog_entry()
+    same_release = VERSION_FORMAT.match(top_version) and version_key(top_version)[:3] == version_key(version)[:3]
+    if same_release:
+        changes = CHANGELOG_HEADING.sub(heading, changes, count=1)
+    else:
+        changes = heading + '\n\n\n' + changes
+    with open('CHANGES.md', 'w', encoding='utf-8') as f:
+        f.write(changes)
+
+    spawn(['jj', 'describe', '--quiet', '-m', 'version %s' % version])
+    if not same_release:
+        print("The %s entry in CHANGES.md is empty" % version)
+
+
+def cmd_release(args):
+    if run(['gh', 'auth', 'status'], capture_output=True).returncode:
+        logged_out = "The gh command isn't logged in to GitHub (run `gh auth login` first)"
+        sys.exit(logged_out)
+
+    version = read_version()
+    tag = 'v' + version
+    if not VERSION_FORMAT.match(version):
+        invalid = "Not a release version: %r (use X.Y.Z or X.Y.ZrcN)" % version
+        sys.exit(invalid)
+
+    # the bump has to be on main, and main has to be pushed
+    unmerged = run(['jj', 'diff', '--from', 'main', '--to', '@', 'plotdevice/__init__.py'], check=True, capture_output=True, text=True)
+    if unmerged.stdout:
+        print("Commit the version change onto main first:\n")
+        sys.exit(unmerged.stdout)
+    unpushed = run(['jj', 'log', '--ignore-working-copy', '--no-graph', '-r', 'main@origin..main', '-T', 'commit_id.shortest(9) ++ " " ++ description.first_line() ++ "\n"'], check=True, capture_output=True, text=True)
+    if unpushed.stdout:
+        print("Unpushed commits on main:")
+        sys.exit(unpushed.stdout)
+
+    # the changelog's top entry becomes the release notes
+    top_version, notes = changelog_entry()
+    if top_version != version:
+        mismatched = "CHANGES.md's top entry is for %s, not %s" % (top_version, version)
+        sys.exit(mismatched)
+    if not notes:
+        empty = "The %s entry in CHANGES.md is empty" % version
+        sys.exit(empty)
+
+    view = run(['gh', 'release', 'view', tag, '--json', 'isDraft,targetCommitish,assets'], capture_output=True, text=True)
+    draft = json.loads(view.stdout) if view.returncode == 0 else None
+    if draft and not draft['isDraft']:
+        published = "%s has already been published" % tag
+        sys.exit(published)
+
+    # a draft for an older commit gets replaced, so its assets all come from main's current commit
+    target = run(['jj', 'log', '--ignore-working-copy', '--no-graph', '-r', 'main', '-T', 'commit_id'], check=True, capture_output=True, text=True).stdout.strip()
+    outdated = draft and draft['targetCommitish'] != target
+
+    latest = run(['gh', 'release', 'list', '--limit', '1', '--json', 'tagName,isDraft', '--jq', '.[0] | .tagName + (if .isDraft then " (draft)" else "" end)'], capture_output=True, text=True)
+    from urllib.request import urlopen
+    on_pypi = json.load(urlopen('https://pypi.org/pypi/plotdevice/json'))['info']['version']
+    print("\nCurrently on PyPI:   %s" % on_pypi)
+    print("Latest release:     %s" % latest.stdout.strip())
+    print("Package version:    %s" % tag)
+    if outdated:
+        print("\nThe %s draft targets %s, but main is now at %s." % (tag, draft['targetCommitish'][:9], target[:9]))
+        assets = len(draft['assets'])
+        if assets:
+            print("Its %d asset%s from the earlier build will be discarded." % (assets, '' if assets == 1 else 's'))
+    prerelease = VERSION_FORMAT.match(version).group(4) is not None
+    if input("\nRelease \033[1m%s\033[0m%s? [y/N] " % (tag, ' as a prerelease' if prerelease else '')).lower() != 'y':
+        sys.exit(1)
+
+    # draft the release at main's current commit (github adds the tag once it's published)
+    if outdated:
+        spawn(['gh', 'release', 'delete', tag, '--yes'])
+    if outdated or not draft:
+        with tempfile.NamedTemporaryFile('w', suffix='.md', encoding='utf-8') as f:
+            f.write(notes + '\n')
+            f.flush()
+            spawn(['gh', 'release', 'create', tag, '--draft', *(['--prerelease'] if prerelease else []),
+                   '--title', 'PlotDevice %s' % tag, '--notes-file', f.name, '--target', target, '--fail-on-no-commits'])
+
+    print("\nBuilding the app and packages for %s" % tag)
+    spawn(['gh', 'workflow', 'run', 'build.yml', '--ref', 'main'])
+    print("\nNext: wait for the build, then publish the release on GitHub to submit it to PyPI")
 
 
 def main():
@@ -415,6 +551,13 @@ def main():
     p_dist = sub.add_parser('dist', help='build, code-sign, notarize, and zip the app for release')
     p_dist.add_argument('--no-cache', action='store_true', help='do not use pip cache when installing dependencies')
     p_dist.set_defaults(func=cmd_dist)
+
+    p_bump = sub.add_parser('bump', help='set a new version number in plotdevice/__init__.py and CHANGES.md')
+    p_bump.add_argument('version', help='the new version (X.Y.Z or X.Y.ZrcN)')
+    p_bump.set_defaults(func=cmd_bump)
+
+    p_release = sub.add_parser('release', help='draft a GitHub release for the current version and start its CI build')
+    p_release.set_defaults(func=cmd_release)
 
     args = parser.parse_args()
     args.func(args)
