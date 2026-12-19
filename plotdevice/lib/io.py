@@ -395,6 +395,9 @@ class ExportSession:
                 close()
             else:
                 render(None, close)
+        elif self.writer is None and self.running:
+            # no frames were ever added, so there's nothing to wait for
+            self.shutdown()
 
     def shutdown(self):
         self.running = False
