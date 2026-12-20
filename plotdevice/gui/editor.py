@@ -230,14 +230,6 @@ class EditorView(NSView):
         if note.object() is self.jumpPanel:
             self.jumpPanel.orderOut_(self)
 
-    def validateMenuItem_(self, item):
-        # we're the delegate for the Edit menu
-        if item.title=='Undo':
-            return self._undo_mgr.canUndo()
-        elif item.title=='Redo':
-            return self._undo_mgr.canRedo()
-        return True
-
     def updateTrackingAreas(self):
         # keep a single tracking area (with our whole bounds) up to date
         for area in self.trackingAreas():

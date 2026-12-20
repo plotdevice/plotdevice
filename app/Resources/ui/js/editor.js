@@ -283,7 +283,7 @@ var Editor = function(elt){
         },
         invisibles:function(mode){
             if (mode===undefined){
-                return sess.getShowInvisibles();
+                return ed.getShowInvisibles();
             }else{
                 ed.setShowInvisibles(mode);
             }
