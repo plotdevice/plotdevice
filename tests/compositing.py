@@ -229,6 +229,53 @@ class CompositingTests(PlotDeviceTestCase):
         with mask(image('tests/_in/tiny-triangle.pdf', width=125, height=125)):
             image('tests/_in/plaid.png')
 
+    def _masked_by_circles(self, unit=None, pdf=False):
+        # a black fill masked by two overlapping circles, sampled along the line through their centers
+        from plotdevice import _ctx
+        from Quartz import (CGDataProviderCopyData, CGImageGetDataProvider, CGPDFDocumentCreateWithProvider,
+                            CGDataProviderCreateWithCFData, CGPDFDocumentGetPage, CGContextDrawPDFPage, CGBitmapContextCreate,
+                            CGBitmapContextCreateImage, CGColorSpaceCreateDeviceRGB, kCGImageAlphaPremultipliedLast)
+        k = unit.basis if unit else 1
+        size(130/k, 120/k, unit)
+        background('white')
+        with bezier(plot=False) as circles:
+            arc(50/k, 60/k, 30/k)
+            arc(80/k, 60/k, 30/k)
+        with mask(circles):
+            rect(0, 0, 130/k, 120/k, fill='black')
+        frame = _ctx.canvas.commit()
+        image = frame._render_to_cgimage(1.0, 1.0)
+        if pdf:
+            doc = CGPDFDocumentCreateWithProvider(CGDataProviderCreateWithCFData(frame._getImageData('pdf')))
+            port = CGBitmapContextCreate(None, 130, 120, 8, 520, CGColorSpaceCreateDeviceRGB(), kCGImageAlphaPremultipliedLast)
+            CGContextDrawPDFPage(port, CGPDFDocumentGetPage(doc, 1))
+            image = CGBitmapContextCreateImage(port)
+        data = bytes(CGDataProviderCopyData(CGImageGetDataProvider(image)))
+        return [data[4 * (60 * 130 + x)] < 128 for x in (5, 35, 65, 95, 125)]
+
+    def test_mask_hides_overlapping_shapes(self):
+        self.assertEqual(self._masked_by_circles(), [True, False, False, False, True])
+        clear(all)
+        self.assertEqual(self._masked_by_circles(pdf=True), [True, False, False, False, True])
+
+    def test_mask_on_a_unit_canvas(self):
+        self.assertEqual(self._masked_by_circles(inch), [True, False, False, False, True])
+
+    def test_mask_edges_stay_smooth_when_zoomed(self):
+        # a mask and a clip of the same curves are complements at any zoom
+        from plotdevice import _ctx
+        from Quartz import CGDataProviderCopyData, CGImageGetDataProvider
+        def pixels(stencil, zoom):
+            clear(all)
+            size(100, 100)
+            background('white')
+            with stencil(oval(10, 15, 75, 55, plot=False)):
+                rect(0, 0, 100, 100, fill='black')
+            return bytes(CGDataProviderCopyData(CGImageGetDataProvider(_ctx.canvas.commit()._render_to_cgimage(zoom, 1.0))))[1::4]
+        for zoom in (1, 2, 8):
+            off = [abs(m + c - 255) for m, c in zip(pixels(mask, zoom), pixels(clip, zoom))]
+            self.assertLessEqual(max(off), 32)
+
     @reference('compositing/shadow-multi.png')
     def test_shadow_multi(self):
         # ref/Compositing/commands/shadow()

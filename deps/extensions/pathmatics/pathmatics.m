@@ -370,6 +370,43 @@ cPathmatics_xor(PyObject *self, PyObject *args)
     return cPathmatics_operation(self, args, PD_XOR);
 }
 
+// Returns a copy of PDPath whose contours don't overlap (using CG if curves need to be preserved
+// for vector output, or clipper2 if they can be flattened for a bitmap render)
+PyObject *
+cPathmatics_normalize(PyObject *self, PyObject *args)
+{
+    PyObject *pyObject;
+    CGPathRef path;
+    CGPathRef merged = NULL;
+    float flatness = 0.1;
+    int curves = 0;
+
+    if (!PyArg_ParseTuple(args, "O|fp", &pyObject, &flatness, &curves) || !parse_paths(pyObject, NULL, &path, NULL))
+        return NULL;
+    flatness = clamp_flatness(flatness);
+
+    CGPathRetain(path);
+    Py_BEGIN_ALLOW_THREADS
+    if (curves) {
+        if (@available(macOS 13.0, *)) merged = CGPathCreateCopyByNormalizing(path, false);
+    }
+    if (!merged) {
+        CGMutablePathRef nothing = CGPathCreateMutable();
+        merged = path_operation(path, nothing, PD_UNION, flatness);
+        CGPathRelease(nothing);
+    }
+    Py_END_ALLOW_THREADS
+    CGPathRelease(path);
+
+    if (!merged) {
+        PyErr_SetString(PyExc_ValueError, "the path couldn't be normalized");
+        return NULL;
+    }
+    PyObject *result = PDPath_FromCGPath(merged);
+    CGPathRelease(merged);
+    return result;
+}
+
 // Returns a new PDPath with its boundary grown/shrunk by delta
 PyObject *
 cPathmatics_offset(PyObject *self, PyObject *args)

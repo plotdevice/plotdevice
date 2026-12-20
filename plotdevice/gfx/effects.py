@@ -6,6 +6,7 @@ import math
 from copy import copy
 from contextlib import contextmanager, nullcontext
 from ..lib.cocoa import *
+from ..lib import pathmatics
 
 from plotdevice import DeviceError
 from ..util import numlike
@@ -421,12 +422,20 @@ class Stencil(Frob):
         port = gfx._state.port
 
         if hasattr(self, 'path'):
-            path_xf = self.path._screen_transform
-            cg_path = path_xf.apply(self.path).cgPath
+            path = self.path._screen_transform.apply(self.path)
+            cg_path = path.cgPath
             CGContextBeginPath(port)
             if self.evenodd:
-                # if inverted, knock the path out of a full-screen rect and clip with that
-                CGContextAddRect(port, ((0,0), gfx._state.canvas_dims))
+                # merge the path's overlapping shapes so they don't subtract from one another
+                a, b, c, d, _, _ = CGContextGetCTM(port)
+                zoom = abs(a * d - b * c) ** 0.5
+                flatness = 0.05 / zoom # scale to device pixels
+                px_path = path._pdpath.transformed(tuple(path._grid.to_px.matrix))
+                cg_path = pathmatics.normalize(px_path, flatness, curves=not gfx._state.is_bitmap).cgpath
+
+                # if masking, knock the path out of a full-canvas rect and clip with that
+                w, h = gfx._state.canvas_dims
+                CGContextAddRect(port, ((0,0), (path._to_px(w), path._to_px(h))))
                 CGContextAddPath(port, cg_path)
                 CGContextEOClip(port)
             else:

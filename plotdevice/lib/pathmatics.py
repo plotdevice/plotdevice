@@ -47,6 +47,11 @@ def stroke_to_fill(path, width, cap, join, miter=10.0):
     (in the same local coordinate space as path itself)."""
     return _stroke_to_fill(path, width, cap, join, miter)
 
+from ._native import normalize as _normalize
+def normalize(path, flatness=0.1, curves=False):
+    """Merges a PDPath's overlapping shapes into contours that don't overlap"""
+    return _normalize(path, flatness, curves)
+
 from ._native import offset as _offset
 def offset(path, delta, join, miter=10.0, flatness=0.1):
     """Grows (delta > 0) or shrinks (delta < 0) a PDPath's boundary."""

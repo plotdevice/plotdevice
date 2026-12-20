@@ -17,6 +17,7 @@ PyMethodDef methods[] = {
   {"intersect", cPathmatics_intersect, METH_VARARGS, "Calculates the intersection of two NSBezierPaths."},
   {"difference", cPathmatics_difference, METH_VARARGS, "Calculates the difference of two NSBezierPaths."},
   {"xor", cPathmatics_xor, METH_VARARGS, "Calculates the exclusive or of two NSBezierPaths."},
+  {"normalize", cPathmatics_normalize, METH_VARARGS, "Merges an NSBezierPath's overlapping shapes."},
   {"offset", cPathmatics_offset, METH_VARARGS, "Grows or shrinks an NSBezierPath's boundary."},
   {"simplify", cPathmatics_simplify, METH_VARARGS, "Reduces an NSBezierPath's point count within a tolerance."},
   {"area", cPathmatics_area, METH_VARARGS, "Calculates the fill area enclosed by an NSBezierPath."},

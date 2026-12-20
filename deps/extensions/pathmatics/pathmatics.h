@@ -18,6 +18,7 @@ PyObject * cPathmatics_union(PyObject *self, PyObject *args);
 PyObject * cPathmatics_intersect(PyObject *self, PyObject *args);
 PyObject * cPathmatics_difference(PyObject *self, PyObject *args);
 PyObject * cPathmatics_xor(PyObject *self, PyObject *args);
+PyObject * cPathmatics_normalize(PyObject *self, PyObject *args);
 PyObject * cPathmatics_offset(PyObject *self, PyObject *args);
 PyObject * cPathmatics_simplify(PyObject *self, PyObject *args);
 PyObject * cPathmatics_area(PyObject *self, PyObject *args);
