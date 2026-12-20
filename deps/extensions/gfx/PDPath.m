@@ -2,7 +2,8 @@
 
 // A mutable CGPath holding the elements NSBezierPath would (including the moveto it adds after an
 // explicit close but not after a shape's own), and tracking its last element, subpath start, and
-// element count, so closing, len(), and indexing don't have to walk it.
+// element count, so closing, len(), and indexing don't have to walk it. Filters out zero-length
+// segments neighboring curves (to avoid a core graphics bug that mangles the curve).
 
 enum { PD_EMPTY = -1, PD_MOVETO = 0, PD_LINETO = 1, PD_CURVETO = 2, PD_CLOSE = 3 };
 
@@ -51,7 +52,12 @@ unwrap_objc(PyObject *obj, const char *type_name)
     return ((PDObjCObject *)obj)->objc_object;
 }
 
-// edits that keep the bookkeeping
+static BOOL
+pd_same(CGPoint p, CGFloat x, CGFloat y)
+{
+    // whether x,y is within rounding error of p
+    return fabs(p.x - x) < 1e-9 && fabs(p.y - y) < 1e-9;
+}
 
 static void
 pd_flush(PDPathObject *self)
@@ -83,6 +89,7 @@ pd_moveto(PDPathObject *self, CGFloat x, CGFloat y)
 static void
 pd_lineto(PDPathObject *self, CGFloat x, CGFloat y)
 {
+    if (self->last == PD_CURVETO && pd_same(pd_current_point(self), x, y)) return;
     pd_flush(self);
     CGPathAddLineToPoint(self->path, NULL, x, y);
     self->count += 1;
@@ -93,6 +100,9 @@ pd_lineto(PDPathObject *self, CGFloat x, CGFloat y)
 static void
 pd_curveto(PDPathObject *self, CGFloat x1, CGFloat y1, CGFloat x2, CGFloat y2, CGFloat x3, CGFloat y3)
 {
+    CGPoint cur = pd_current_point(self);
+    if (self->last == PD_CURVETO && pd_same(cur, x1, y1) && pd_same(cur, x2, y2) && pd_same(cur, x3, y3)) return;
+    if (pd_same(self->start, x3, y3)) x3 = self->start.x, y3 = self->start.y;
     pd_flush(self);
     CGPathAddCurveToPoint(self->path, NULL, x1, y1, x2, y2, x3, y3);
     self->count += 1;
@@ -160,7 +170,9 @@ pd_append_ns(PDPathObject *self, NSBezierPath *ns, BOOL skip_first, BOOL as_clos
         if (el == NSBezierPathElementMoveTo) {
             pd_moveto(self, p[0].x, p[0].y);
         } else if (el == NSBezierPathElementLineTo) {
-            pd_lineto(self, p[0].x, p[0].y);
+            NSBezierPathElement next = i + 1 < count ? [ns elementAtIndex:i + 1] : NSBezierPathElementMoveTo;
+            BOOL leads_curve = next != NSBezierPathElementMoveTo && next != NSBezierPathElementLineTo && next != NSBezierPathElementClosePath;
+            if (!leads_curve || !pd_same(pd_current_point(self), p[0].x, p[0].y)) pd_lineto(self, p[0].x, p[0].y);
         } else if (el == NSBezierPathElementClosePath) {
             if (as_closepath) pd_closepath_ns(self);
             else pd_end_subpath(self);
@@ -418,7 +430,7 @@ static PyObject *
 PDPath_arc(PDPathObject *self, PyObject *const *args, Py_ssize_t nargs)
 {
     // arc(x, y, radius, start, end, clockwise): ns's arc around a center, in degrees, joined to
-    // the current point by a line
+    // the current point by a line (unless it starts there)
     double v[6];
     if (parse_doubles(args, nargs, 6, 6, v) < 0) return NULL;
     double cx = v[0], cy = v[1], r = v[2], start = v[3], end = v[4];
@@ -432,7 +444,7 @@ PDPath_arc(PDPathObject *self, PyObject *const *args, Py_ssize_t nargs)
     double t0 = start * M_PI / 180;
     double x0 = cx + r * cos(t0), y0 = cy + r * sin(t0);
     if (self->last == PD_EMPTY) pd_moveto(self, x0, y0);
-    else pd_lineto(self, x0, y0);
+    else if (!pd_same(pd_current_point(self), x0, y0)) pd_lineto(self, x0, y0);
 
     // quarter turns or less, each with its controls along the tangents at its ends (or on the
     // ends for a step too small for cos to see, as ns does)

@@ -354,7 +354,7 @@ class DrawingTests(PlotDeviceTestCase):
         p.closepath(); ns.closePath()
         p.rect(20, 0, 10, 6); ns.appendBezierPathWithRect_(((20, 0), (10, 6)))
         p.lineto(25, 12); ns.lineToPoint_((25, 12))
-        p.rect(40, 0, 10, 6, 2, 3); ns.appendBezierPathWithRoundedRect_xRadius_yRadius_(((40, 0), (10, 6)), 2, 3)
+        p.rect(40, 0, 10, 6, 2, 2); ns.appendBezierPathWithRoundedRect_xRadius_yRadius_(((40, 0), (10, 6)), 2, 2) # short of half a side, where ns adds edges with no length
         p.oval(60, 0, 10, 6); ns.appendBezierPathWithOvalInRect_(((60, 0), (10, 6))); ns.closePath() # ovals close, unlike ns's
         p.arc(80, 3, 5, 30, 250, True); ns.appendBezierPathWithArcWithCenter_radius_startAngle_endAngle_clockwise_((80, 3), 5, 30, 250, True)
         p.arcto(90, 10, 100, 0, 3); ns.appendBezierPathWithArcFromPoint_toPoint_radius_((90, 10), (100, 0), 3)
@@ -375,8 +375,36 @@ class DrawingTests(PlotDeviceTestCase):
         added.add(p)
         added.add(p, tuple(xf.transformStruct()))
         assertElementsClose(added.elements(), elements(both))
-        self.assertEqual(PDPath(ns).elements(), elements(ns.copy()))
+        assertElementsClose(PDPath(ns).elements(), elements(ns.copy())) # an oval's last point lands on its first
         assertElementsClose(PDPath(p).elements(), elements(ns.copy()))
+
+    def test_pdpath_drops_segments_that_go_nowhere(self):
+        # cg's path booleans cut a curve short when a segment beside it goes nowhere or it ends a hair off its subpath's start
+        def cmds(path):
+            return [cmd for cmd, _ in path.elements()]
+        pill = PDPath()
+        pill.rect(0, 0, 10, 6, 2, 3) # its vertical edges have no length
+        self.assertEqual(cmds(pill), [0, 2, 2, 1, 2, 2, 3, 0])
+
+        after = PDPath()
+        after.moveto(0, 0); after.curveto(0, 5, 10, 5, 10, 0); after.lineto(10, 0); after.curveto(10, 0, 10, 0, 10, 0)
+        self.assertEqual(cmds(after), [0, 2])
+
+        before = PDPath()
+        before.moveto(5, 0); before.arcto(10, 0, 10, 5, 5) # ns leads the arc with a line to where it already is
+        self.assertEqual(cmds(before), [0, 2])
+
+        ring = PDPath()
+        ring.moveto(15, 10); ring.arc(10, 10, 5, 0, 360, False) # an arc needs no line to where it starts
+        self.assertEqual(cmds(ring), [0, 2, 2, 2, 2])
+
+        dot = PDPath()
+        dot.moveto(5, 5); dot.lineto(5, 5) # on its own it's still a dot
+        self.assertEqual(cmds(dot), [0, 1])
+
+        loop = PDPath()
+        loop.moveto(3, 4); loop.curveto(3, 9, 13, 9, 13, 4); loop.curveto(13, -1, 3, -1, 3 + 1e-13, 4 - 1e-13)
+        self.assertEqual(loop.elements()[-1][1][-1], (3.0, 4.0))
 
     def test_pdpath_rejects_nonfinite_values(self):
         # NaN and infinity raise rather than leaving a path cg has silently shortened
