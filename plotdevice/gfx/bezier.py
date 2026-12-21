@@ -302,7 +302,7 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
         for i in range(1, int(2 * points)):
           angle = i * pi / points
           radius = inner if i % 2 else outer
-          self._pdpath.lineto(x+radius*sin(angle), y+radius*cos(angle))
+          self._pdpath.lineto(x-radius*sin(angle), y+radius*cos(angle))
         self.closepath()
         if starts:
             self._anchor, self._fulcrum = Point(x,y), self._fulcrum or Point(x,y)

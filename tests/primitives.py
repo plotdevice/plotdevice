@@ -219,6 +219,24 @@ class PrimitivesTests(PlotDeviceTestCase):
         fill(0.2)
         star(50,50, 8, 50)
 
+    def test_winding(self):
+        # every closed primitive runs clockwise, so shapes sharing a path add up rather than cutting holes
+        size(100, 100)
+        shapes = [rect(10,10, 80,60, plot=False), rect(10,10, 80,60, radius=10, plot=False),
+                  oval(10,10, 80,60, plot=False), arc(50,50, 40, plot=False), arc(50,50, 40, range=360, plot=False),
+                  poly(50,50, 40, sides=3, plot=False), poly(50,50, 40, sides=6, plot=False),
+                  poly(50,50, 40, points=5, plot=False), star(50,50, 5, 40, 20, plot=False),
+                  arrow(90,50, 80, plot=False), arrow(90,10, 80, type=FORTYFIVE, plot=False)]
+        for shape in shapes:
+            pts = [(curve.x, curve.y) for curve in shape if curve.cmd != CLOSE]
+            doubled_area = sum(x1*y2 - x2*y1 for (x1,y1), (x2,y2) in zip(pts, pts[1:] + pts[:1]))
+            self.assertGreater(doubled_area, 0)
+
+        with bezier(plot=False) as both:
+            rect(10,10, 80,80)
+            star(50,50, 5, 30, 12)
+        self.assertTrue(both.contains(50, 50))
+
 
 def suite():
   suite = unittest.TestSuite()
