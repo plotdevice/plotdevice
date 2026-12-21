@@ -596,7 +596,7 @@ class Tilings:
         for area in (whole, box):
             render = self._recall((tiling, tuple(area.origin) + tuple(area.size)))
             if render is not None:
-                return render, area
+                return render, CGRectInset(area, -1, -1)
 
         # render just the box until the tiling's boxes have cost as much as a whole-port render, then render the port if it fits
         boxed = self._boxed.pop(tiling, 0) + box.size.width * box.size.height + self.OVERHEAD
@@ -631,10 +631,13 @@ class Tilings:
         # repeat the tile (without resampling) and flatten it, so it draws as one image and internal tile seams disappear
         tiled = CIImage.imageWithCGImage_(source).imageByApplyingFilter_withInputParameters_(
             'CIAffineTile', {'inputTransform': NSAffineTransform.transform()})
-        reach = CGRectInset(CGRectApplyAffineTransform(area, CGAffineTransformInvert(matrix)), -2, -2)
+
+        # render an extra 1px beyond each side, since core image's linear sampling renders the outermost pixels incorrectly
+        padded = CGRectInset(area, -1, -1)
+        reach = CGRectInset(CGRectApplyAffineTransform(padded, CGAffineTransformInvert(matrix)), -2, -2)
         block = tiled.imageByCroppingToRect_(reach).imageByInsertingIntermediate()
-        render = self._contexts[space].createCGImage_fromRect_(block.imageByApplyingTransform_(matrix), area)
-        return self._keep((tiling, tuple(area.origin) + tuple(area.size)), render), area
+        render = self._contexts[space].createCGImage_fromRect_(block.imageByApplyingTransform_(matrix), padded)
+        return self._keep((tiling, tuple(area.origin) + tuple(area.size)), render), padded
 
     def clear(self):
         """Drop every kept render and shrunk tile"""
