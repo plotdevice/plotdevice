@@ -1,19 +1,30 @@
 PlotDevice 2.0.0rc2 (20 Dec 2026)
 ---------------------------------
 
+##### Performance
+* Significantly faster shape and path drawing (2–8×), typesetting (2×), image drawing (2×), and video rendering (1.5×) thanks to removal of buffer copying, streamlined Python→AppKit marshalling, and new Clipper2-based Bezier operations.
+* Animations use hardware vblanks to schedule redraws, allowing for frames to be synced to the display rate
+* Zooming is now hardware accelerated and only the visible region is rendered, so time and memory use no longer increase with zoom level
+* Each app window renders in its own thread, keeping the UI responsive even during heavy animations
+* Large canvases are drawn as cached tiles rather than a single bitmap
+* `import plotdevice` startup time is 4× faster
+
 ##### New Features
 
 ###### Wide-gamut color
 * Colors are now Display P3 by default and exports are tagged with their [color space](https://plotdevice.io/tut/Color#color-management) to match what's displayed on screen. Likewise, wide-gamut images are no longer clipped to sRGB when loaded.
+* The new View → Proof Colors menu provides an on-screen preview in a given CMYK or RGB space and can simulate several forms of color blindness
+* [`export()`](https://plotdevice.io/ref/Canvas#export()) and the command line `--colors` option now accept an output color space using presets appropriate for:
+  * **RGB**: `P3` (the default) or `SRGB`
+  * **CMYK**: press presets (`GRACOL`, `GRACOL_UNCOATED`, `SWOP`, `FOGRA39`, and `FOGRA47`), generic `CMYK`, or the path to an `.icc` profile file
+  * **Video**: `REC709` or `REC2020`
 * [`color()`](https://plotdevice.io/ref/Line+Color#color()) accepts a `space` argument (`P3` or `SRGB`) that can be set globally, scoped with `with`, or applied to a single color, and [Color](https://plotdevice.io/ref/Line+Color#Color) objects have a settable `space` property that converts their components
-* [`export()`](https://plotdevice.io/ref/Canvas#export()), `canvas.save()`, and the command line tool's `--colors` option now accept an output color space of: `P3` (the default), `SRGB`, `REC709` or `REC2020` (for movies), generic `CMYK`, a press preset (`GRACOL`, `GRACOL_UNCOATED`, `SWOP`, `FOGRA39`, and `FOGRA47`), or an `.icc` profile
 * [`fill()`](https://plotdevice.io/ref/Line+Color#fill()), [`stroke()`](https://plotdevice.io/ref/Line+Color#stroke()), and [`background()`](https://plotdevice.io/ref/Canvas#background()) accept [`color()`](https://plotdevice.io/ref/Line+Color#color())'s `mode`, `range`, and `space` arguments, and components can fall outside 0–1 to represent 'out of gamut' colors
 * Press exports keep CMYK colors' values as written, convert RGB colors into the press's gamut, and write PDFs as PDF/X-4 with embedded profile data
-* The new View → Proof Colors menu provides an on-screen preview in a given CMYK or RGB space and can simulate several forms of color blindness
 
 ###### Drawing
 * New [Bezier](https://plotdevice.io/ref/Drawing#Bezier) methods: [`trace()`](https://plotdevice.io/tut/Bezier_Paths#trace()) (stroke to outline), [`inset()`](https://plotdevice.io/tut/Bezier_Paths#inset()), and [`simplify()`](https://plotdevice.io/tut/Bezier_Paths#simplify()), plus a new `area` property, and `start`/`end` arguments for [`points()`](https://plotdevice.io/tut/Bezier_Paths#points())
-* [Beziers](https://plotdevice.io/ref/Drawing#Bezier) have settable `anchor` and `center` properties: `anchor` is the point that `x`/`y` and `plot(path, x, y)` position, and `center` is the pivot point for `CENTER`-mode transforms.
+* [Beziers](https://plotdevice.io/ref/Drawing#Bezier) have settable `anchor` and `center` properties: `anchor` is the point that `x`/`y` and `plot(path, x, y)` position, and `center` is the pivot point for `CENTER`-mode [transforms](https://plotdevice.io/ref/Transform#transform()).
   * `center` can now be set on [Text](https://plotdevice.io/ref/Typography#Text) and [Image](https://plotdevice.io/ref/Drawing#Image) objects too (assign it to `None` to restore the default), and all drawing commands now accept a `center` keyword argument
 * [`plot()`](https://plotdevice.io/ref/Canvas#plot()) and [`bezier()`](https://plotdevice.io/ref/Drawing#bezier()) now accept optional `x`, `y`, `width`, and `height` arguments
 * [`plot()`](https://plotdevice.io/ref/Canvas#plot()) accepts [`text()`](https://plotdevice.io/ref/Primitives#text())'s keyword arguments, so a Text object can be restyled (e.g., `plot(t, fill='red', size=30)`) or typeset with a new string in the same style and layout (`plot(t, str='...')`)
@@ -24,13 +35,6 @@ PlotDevice 2.0.0rc2 (20 Dec 2026)
 * Movies can now be exported using the [ProRes 4444](https://plotdevice.io/ref/Misc#codecs) (preserving transparency), H.265, or H.264 codec and saved as `.mp4` or `.mov` files
 * Exports now automatically choose an appropriate bitrate and can be scaled to a `zoom` factor
 
-##### Performance Optimizations
-* Each app window renders in its own thread, keeping the UI responsive even during heavy animations
-* Animations use hardware vblanks to schedule redraws, allowing for frames to be synced to the display rate
-* Zooming is now hardware accelerated and only the visible region is rendered, so time and memory use no longer increase with zoom level
-* Large canvases are drawn as cached tiles rather than a single bitmap
-* Significantly faster shape and path drawing (2–8×), typesetting (2×), image drawing (2×), and video rendering (1.5×) thanks to removal of buffer copying, streamlined Python→AppKit marshalling, and new Clipper2-based Bezier operations.
-* `import plotdevice` startup time is 4× faster
 
 
 ##### Misc. Improvements
@@ -69,9 +73,9 @@ PlotDevice 2.0.0rc2 (20 Dec 2026)
 * Colors are now in the Display P3 gamut, so saturated colors will be more vivid than in 1.0. Add `color(space=SRGB)` at the top of a script to restore 1.0's colors (and make hex/named colors match browsers' sRGB interpretation of those values).
 * [`rotate()`](https://plotdevice.io/ref/Transform#rotate()) now turns clockwise for positive angles, matching arcs, [`angle()`](https://plotdevice.io/ref/Transform#Point-methods), [`skew()`](https://plotdevice.io/ref/Transform#skew()), and [Gradients](https://plotdevice.io/ref/Line+Color#Gradient); negate the rotation angles in your existing scripts, or add `transform(ccw=True)` at the top of a script to keep using the 1.0/NodeBox counterclockwise default
 * Animations now default to 60 fps rather than 30 (call [`speed()`](https://plotdevice.io/ref/Canvas#speed()) to set the frame rate manually)
-* `export(cmyk=)` and `--cmyk` are deprecated in favor of `colors=CMYK` and `--colors cmyk`, and selecting a color space the format doesn't support is now an error
+* `export(cmyk=)` and `--cmyk` are deprecated in favor of `colors=CMYK` and `--colors cmyk`, and selecting a color space the export format doesn't support is now an error
 * [Boolean operations](https://plotdevice.io/tut/Bezier_Paths#boolean-ops) use the nonzero winding rule and return paths that inherit their colors, pen, and transform from the path they're called on (rather than the canvas's state at the time of the call)
-* [Text](https://plotdevice.io/ref/Typography#Text)'s `center` no longer incorporates trailing leading so it is now at the midpoint between the ascender & descender height rather than slightly below (outlined text paths now use that same point)
+* [Text](https://plotdevice.io/ref/Typography#Text)'s `center` no longer incorporates trailing leading so it is now at the midpoint between the ascender & descender height rather than slightly below (outlined text paths use that same point)
 * `x` & `y` now refer to the baseline origin of outlined Text paths and the corner of partial ovals (rather than the middle of their bounds), and a path built up with a Bezier's shape methods keeps the `center` of the [`arc()`](https://plotdevice.io/ref/Primitives#arc()), [`poly()`](https://plotdevice.io/ref/Primitives#poly()), or [`star()`](https://plotdevice.io/ref/Primitives#star()) that started it
 * Image stencils passed to [`clip()`](https://plotdevice.io/ref/Compositing#clip())/[`mask()`](https://plotdevice.io/ref/Compositing#mask()) now use their raw pixel values (rather than gamma adjusting) so grey masks are much stronger than before, and `channel="black"` now weights by luminance
 * `--install` is only available in the app's version of the command line tool and packages are now kept in versioned subdirectories of the Application Support folder

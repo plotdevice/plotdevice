@@ -7,9 +7,14 @@ You needn't run this script directly, just use one of the ordinary installation
 approaches like `pip install .` or `python -m build`.
 """
 import re
+import sys
 import zlib
 from glob import glob
 from os.path import dirname, abspath, basename, exists, join, getmtime
+
+if sys.platform != 'darwin':
+    unsupported = "PlotDevice requires macOS (it draws with Quartz and AppKit)"
+    sys.exit(unsupported)
 
 from setuptools import setup
 from setuptools.extension import Extension
