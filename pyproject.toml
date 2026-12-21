@@ -4,9 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "plotdevice"
-dynamic = ["version"]
+dynamic = ["version", "readme"]
 description = "Create two-dimensional graphics and animations with code"
-readme = { file = "README.md", content-type = "text/markdown" }
 requires-python = ">=3.9"
 license = "MIT"
 authors = [{ name = "Christian Swinehart", email = "drafting@samizdat.co" }]

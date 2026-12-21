@@ -493,10 +493,10 @@ def cmd_release(args):
     print("Latest release:     %s" % latest.stdout.strip())
     print("Package version:    %s" % tag)
     if outdated:
-        print("\nThe %s draft targets %s, but main is now at %s." % (tag, draft['targetCommitish'][:9], target[:9]))
+        print("\nAn existing draft release exists, but main is now at %s. The stale draft will be discarded and a new one created." % (tag, draft['targetCommitish'][:9], target[:9]))
         assets = len(draft['assets'])
         if assets:
-            print("Its %d asset%s from the earlier build will be discarded." % (assets, '' if assets == 1 else 's'))
+            print("The %d asset%s from the earlier build will also be discarded." % (assets, '' if assets == 1 else 's'))
     prerelease = VERSION_FORMAT.match(version).group(4) is not None
     if input("\nRelease \033[1m%s\033[0m%s? [y/N] " % (tag, ' as a prerelease' if prerelease else '')).lower() != 'y':
         sys.exit(1)

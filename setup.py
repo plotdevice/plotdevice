@@ -6,6 +6,7 @@ the prebuild and compilation steps necessary for setuptools to package the modul
 You needn't run this script directly, just use one of the ordinary installation
 approaches like `pip install .` or `python -m build`.
 """
+import re
 import zlib
 from glob import glob
 from os.path import dirname, abspath, basename, exists, join, getmtime
@@ -96,7 +97,18 @@ class SdistPrepCommand(sdist):
         # build the sdist based on our MANIFEST.in additions
         sdist.run(self)
 
+# for pypi's description, convert the readme's relative links to point to this version's tag on github
+with open(join(ROOT, 'plotdevice/__init__.py'), encoding='utf-8') as f:
+    tag = 'v' + re.search(r"^__version__ = '(.+)'$", f.read(), re.M).group(1)
+with open(join(ROOT, 'README.md'), encoding='utf-8') as f:
+    readme = f.read()
+readme = re.sub(r'!\[([^\]]*)\]\((?![a-z]+:)([^)\s]+)\)', lambda m: '![%s](https://raw.githubusercontent.com/plotdevice/plotdevice/%s/%s)' % (m[1], tag, m[2]), readme)
+readme = re.sub(r'(?<!!)\[([^\]]*)\]\((?![a-z]+:)([^)\s]+)\)', lambda m: '[%s](https://github.com/plotdevice/plotdevice/blob/%s/%s)' % (
+    m[1], tag, 'README.md' + m[2] if m[2].startswith('#') else m[2]), readme)
+
 setup(
+    long_description=readme,
+    long_description_content_type='text/markdown',
     ext_modules=[Extension(
         'plotdevice.lib._native',
         sources=['deps/extensions/module.m', *glob('deps/extensions/*/*.[cm]')],
