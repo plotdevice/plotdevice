@@ -26,7 +26,7 @@ def set_default(label, value):
 
 def defaultDefaults():
     return {
-        "plotdevice:theme":"Samizdat",
+        "plotdevice:editor-theme":"Samizdat",
         "plotdevice:bindings":"mac",
         "plotdevice:font-name":"Menlo",
         "plotdevice:font-size":11,
@@ -68,9 +68,9 @@ def editor_info(name=None):
         info = dict(family=get_default('font-name'), px=get_default('font-size'), bindings=get_default('bindings'))
         if info['bindings'] not in BINDINGS:
             info['bindings'] = defaultDefaults()['plotdevice:bindings']
-        theme = get_default('theme')
+        theme = get_default('editor-theme')
         if theme not in THEMES:
-            theme = defaultDefaults()['plotdevice:theme']
+            theme = defaultDefaults()['plotdevice:editor-theme']
         info.update(THEMES[theme])
         info['colors'] = {k:_hex_to_nscolor(v) for k,v in info['colors'].items()}
         valid_size = isinstance(info['px'], (int, float)) and info['px'] > 0
@@ -293,15 +293,15 @@ class PlotDevicePreferencesController(NSWindowController):
         for item in self.themeMenu.itemArray():
             item.setRepresentedObject_(THEMES.get(item.title()))
 
-        selected = get_default('theme')
+        selected = get_default('editor-theme')
         if selected not in THEMES:
-            selected = defaultDefaults()['plotdevice:theme']
+            selected = defaultDefaults()['plotdevice:editor-theme']
 
         self.themeMenu.selectItemWithTitle_(selected)
 
     @IBAction
     def themeChanged_(self, sender):
-        set_default('theme', sender.title())
+        set_default('editor-theme', sender.title())
         _editor_info.clear()
         self._notify("ThemeChanged")
 
