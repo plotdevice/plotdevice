@@ -1,4 +1,4 @@
-name: Publish to PyPI
+name: Publish release
 on:
   release:
     types: [published]
@@ -22,3 +22,49 @@ jobs:
 
     - name: Upload to PyPI
       uses: pypa/gh-action-pypi-publish@release/v1
+
+  homebrew:
+    name: Update the Homebrew cask
+    # if: ${{ !github.event.release.prerelease }}
+    if: ${{ !github.event.release.prerelease || startsWith(github.event.release.tag_name, 'v2.0.0rc') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+    - name: Get a token for the tap
+      id: tap-token
+      uses: actions/create-github-app-token@v3
+      with:
+        client-id: ${{ secrets.HOMEBREW_APP_CLIENT_ID }}
+        private-key: ${{ secrets.HOMEBREW_APP_KEY }}
+        repositories: homebrew-tap
+        permission-contents: write
+
+    - name: Checkout the tap
+      uses: actions/checkout@v7
+      with:
+        repository: plotdevice/homebrew-tap
+        token: ${{ steps.tap-token.outputs.token }}
+
+    # point the cask at the release's zip using the digest github recorded for it
+    - name: Bump the cask's version & checksum
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TAG: ${{ github.event.release.tag_name }}
+      run: |
+        VERSION=${TAG#v}
+        ZIP="PlotDevice_app-$VERSION.zip"
+        DIGEST=$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets --jq ".assets[] | select(.name == \"$ZIP\") | .digest")
+        SHA256=${DIGEST#sha256:}
+        if [[ -z $SHA256 ]]; then
+          echo "::error::$TAG has no $ZIP"; exit 1
+        fi
+        sed -i -e "s/^  version \".*\"$/  version \"$VERSION\"/" -e "s/^  sha256 \".*\"$/  sha256 \"$SHA256\"/" Casks/plotdevice.rb
+        if git diff --quiet; then
+          echo "the cask is already at $VERSION"; exit 0
+        fi
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        git commit -am "plotdevice $VERSION"
+        git push
