@@ -27,7 +27,7 @@ of 2D imagery and powerful compositing operations.
 #### Requirements
 
 The PlotDevice application requires macOS 11 or greater (either on Intel or Apple Silicon).
-Installing the `plotdevice` python module and command line tool via `pip3` requires you to
+Installing the `plotdevice` Python module and command line tool via `pip3` requires you to
 have Python version ≥3.9 on your system.
 
 See the [build instructions](BUILDING.md) for details on setting up Python locally using
@@ -73,9 +73,15 @@ allowing you to run scripts and perform batch exports from the console.
 You can download a copy of the GUI app from the [PlotDevice website](https://plotdevice.io) or the
 most recent [release](https://github.com/plotdevice/plotdevice/releases) on GitHub. The app has a
 built-in code editor and is bundled with a copy of Python 3.15, so it's everything you need to write
-and run scripts. Open the app's Preferences window to
+and run scripts. Open the app's Settings window to
 [set up the command line tool](https://plotdevice.io/tut/Console) if you'd like to
 [run scripts](#running-scripts) from the terminal as well.
+
+Alternatively, if you use [Homebrew](https://brew.sh), you can install the app and its command line tool with:
+```console
+brew install plotdevice/tap/plotdevice
+```
+
 
 #### Python module & terminal command
 
@@ -145,7 +151,7 @@ plotdevice [-t] --install [package [package ...]]
 > `--codec NAME`        the video format to use for `.mp4` or `.mov` exports\
 > `--colors PROFILE`    the RGB or CMYK color profile to convert to, case-insensitively matched against the color profile constant names
 > (or read as the path to an `.icc` file if there's no match)\
-> `--zoom PERCENT`      scale of the output (100 = regular size), which can also specified by a filename ending in @2x/@3x/etc\
+> `--zoom PERCENT`      scale of the output (100 = regular size), which can also be specified by a filename ending in @2x/@3x/etc\
 > `--cmyk`              deprecated: use `--colors=cmyk` (or `gracol`, `fogra39`, etc.) instead
 >
 > ##### Animation options
@@ -194,7 +200,7 @@ Using external libraries
 ------------------------
 
 Since PlotDevice scripts are pure Python, the entirety of the
-[stdlib](https://docs.python.org/3/library/) and [PyPI](https://pypi.python.org/pypi)
+[stdlib](https://docs.python.org/3/library/) and [PyPI](https://pypi.org)
 are available to you. In addition, a wide array of PlotDevice Libraries have been contributed
 by the community to solve more visualization-specific problems.
 
@@ -238,7 +244,7 @@ Using PlotDevice as a module
 
 Though the `plotdevice` command provides a convenient way to launch scripts with the PlotDevice
 interpreter, you may prefer to use the module's graphics context and export functions from within
-your own script (and running whichever `python` binary your system or virtualenv provides).
+your own script (and run with whichever `python` binary your system or virtualenv provides).
 Importing the `plotdevice` module's contents initializes your script's namespace with one identical
 to a script running with the app or command line tool. For instance, the following will draw a few
 boxes:
@@ -296,7 +302,7 @@ The `export` function returns a
 [context manager](https://docs.python.org/3/reference/compound_stmts.html#the-with-statement) that
 embodies this clear/draw/save cycle for both single images and animations. By enclosing your drawing
 code in a `with` block, you can ensure that the correct sequence of `clear` and `export` calls is
-generated automatically. For instance these two methods of generating a png are equivalent:
+generated automatically. For instance, these two methods of generating a png are equivalent:
 
 ```python
 from plotdevice import *
