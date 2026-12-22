@@ -1,4 +1,4 @@
-PlotDevice 2.0.0rc2 (20 Dec 2026)
+PlotDevice 2.0.0rc3 (22 Dec 2026)
 ---------------------------------
 
 ##### Performance
