@@ -1602,7 +1602,7 @@ class Context:
         is `gif`, an image will be exported unless an `fps` or `loop` argument (of any value) is
         also provided, in which case an animated gif will be created. Otherwise all arguments aside
         from the fname are optional and default to:
-            fps: 30       (relevant for both gif and mov exports)
+            fps: 60       (relevant for both gif and mov exports)
             loop: False   (set to True to loop forever or an integer for a fixed number of repetitions)
             bitrate: None (in megabits per second; by default, picked from the canvas size)
             codec: HEVC   (or H264 for broader compatibility / PRORES for post-export video editing)
@@ -1646,7 +1646,7 @@ class Context:
         # build up opts based on type of output file (anim vs static)
         opts = {"output":output, "zoom":zoom}
         if format in ('mov', 'mp4') or (format=='gif' and fps or loop is not None):
-            opts.update(fps=fps or 30, # set a default for .mov exports
+            opts.update(fps=fps or 60, # set a default for .mov exports
                         loop={True:-1, False:0, None:0}.get(loop, loop), # convert bool args to int
                         bitrate=bitrate, codec=codec)
 

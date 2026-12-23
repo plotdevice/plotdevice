@@ -454,7 +454,7 @@ class ExportSheet(NSObject):
     def awakeFromNib(self):
         self.formats = dict(image=(0, 'pdf', 0,0, 'png', 'jpg', 'heic', 'tiff', 'gif', 0,0, 'pdf', 'eps'), movie=('mov', 'mov', 'mov', 'gif'))
         self.codecs = (HEVC, H264, PRORES, None)
-        self.movie = dict(format='mov', first=1, last=150, fps=30, bitrate=None, loop=0, codec=HEVC, zoom=1.0, colors=P3)
+        self.movie = dict(format='mov', first=1, last=150, fps=60, bitrate=None, loop=0, codec=HEVC, zoom=1.0, colors=P3)
         self.image = dict(format='pdf', zoom=1.0, first=1, last=1, colors=P3, single=True)
         self.last = None
         self.canvasSize = None # size of last run (for bitrate suggestion)

@@ -64,7 +64,7 @@ def main():
     o.add_argument('-t', '--free-threaded', action='store_true', help='run the script with the app’s free-threaded Python (with the GIL off unless PYTHON_GIL=1)')
   o.add_argument('--virtualenv', metavar='PATH', help='path to virtualenv whose libraries you want to use (this should point to the top-level virtualenv directory; a folder containing a lib/python3.x/site-packages subdirectory)')
   o.add_argument('--frames', metavar='N or M-N', help='number of frames to render or a range specifying the first and last frames (default "1-150")')
-  o.add_argument('--fps', metavar='N', default=30, type=int, help='frames per second in exported video (default 30)')
+  o.add_argument('--fps', metavar='N', default=60, type=int, help='frames per second in exported video (default 60)')
   o.add_argument('--rate', metavar='N', default=None, type=float, dest='bitrate', help='bitrate in megabits per second (video only; picked from the canvas size by default)')
   o.add_argument('--codec', metavar='NAME', default='hevc', choices=('hevc', 'h264', 'prores'), help='codec for an exported video: hevc (default), h264, or prores (ProRes 4444, for editing elsewhere)')
   o.add_argument('--loop', metavar='N', default=0, nargs='?', const=-1, help='number of times to loop an exported animated gif (omit N to loop forever)')

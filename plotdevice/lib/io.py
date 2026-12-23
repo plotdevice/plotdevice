@@ -501,7 +501,7 @@ class MovieExportSession(ExportSession):
         bigger = [rate for rate in MovieExportSession.BITRATES if rate >= wanted]
         return bigger[0] if bigger else MovieExportSession.BITRATES[-1]
 
-    def __init__(self, fname, format='mov', first=1, last=None, fps=30, bitrate=None, loop=0, codec=HEVC, zoom=None, output=None, **rest):
+    def __init__(self, fname, format='mov', first=1, last=None, fps=60, bitrate=None, loop=0, codec=HEVC, zoom=None, output=None, **rest):
         from ..gfx.profiles import Output, Profile, P3, SRGB
         super().__init__()
         self.first = first

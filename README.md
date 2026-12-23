@@ -156,7 +156,7 @@ plotdevice [-t] --install [package [package ...]]
 >
 > ##### Animation options
 > `--frames N or M-N`   number of frames to render or a range specifying the first and last frames (default `1-150`)\
-> `--fps N`             frames per second in exported video (default `30`)\
+> `--fps N`             frames per second in exported video (default `60`)\
 > `--rate N`            video bitrate in megabits per second (automatically chosen by default)\
 > `--loop [N]`          number of times to loop an exported animated gif (omit `N` to loop forever)
 >
@@ -186,7 +186,7 @@ plotdevice script.pv --export output.gif --frames 60 --fps 30 --loop
 plotdevice script.pv --export output.png --frames 10
 
 # Create a 5-second-long H.265 video at 2 megabits/sec
-plotdevice script.pv --export output.mov --frames 150 --rate 2.0
+plotdevice script.pv --export output.mov --frames 300 --rate 2.0
 
 # Pass some custom args to the script's sys.argv
 plotdevice script.pv -- lorem -n 15 --theme=dark
