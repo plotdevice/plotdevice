@@ -1,5 +1,5 @@
-PlotDevice 2.0.0rc3 (22 Dec 2026)
----------------------------------
+PlotDevice 2.0.0 (22 Dec 2026)
+------------------------------
 
 ##### Performance
 * Significantly faster shape and path drawing (2–8×), typesetting (2×), image drawing (2×), and video rendering (1.5×) thanks to removal of buffer copying, streamlined Python→AppKit marshalling, and new Clipper2-based Bezier operations.
