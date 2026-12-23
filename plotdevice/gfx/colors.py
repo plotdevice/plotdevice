@@ -965,8 +965,7 @@ class Pattern:
             frame = image._canvas
             width, height, x, y = self._placement
             if width is None and height is None:
-                origin, size = frame._extent(frame.grobs) # in canvas units
-                (ox, oy), size = origin * basis, size * basis
+                (ox, oy), size = frame._extent(frame.grobs)
             else:
                 # map single dimensions to a square region
                 (ox, oy), size = (0, 0), Size((height if width is None else width) * basis, (width if height is None else height) * basis)

@@ -173,20 +173,19 @@ class Frame:
         return img
 
     def _extent(self, grobs):
-        # the bounds of the grobs' shapes (excluding strokes)
+        # the bounds of the grobs' shapes in px (excluding strokes)
         extent = Region()
         for grob in grobs:
             if isinstance(grob, (Stencil, Frob)):
                 box = self._extent(grob.contents)
                 if isinstance(grob, Stencil) and hasattr(grob, 'path') and not grob.evenodd:
-                    box = box.intersect(grob.path._screen_transform.apply(grob.path).bounds) # constrain to clip()'s bounds
+                    box = box.intersect(Bezier(grob.path._screen_path).bounds) # constrain to clip()'s bounds
             elif isinstance(grob, Image):
                 box = grob._screen_transform.apply(grob._outline).bounds
             elif isinstance(grob, Bezier):
-                box = grob._screen_transform.apply(grob).bounds
+                box = Bezier(grob._screen_path).bounds
             else:
-                path = grob.path # text's glyphs
-                box = path._screen_transform.apply(path).bounds
+                box = Bezier(grob.path._screen_path).bounds # text's glyphs
             extent = extent.union(box)
         return extent
 
@@ -199,7 +198,7 @@ class Frame:
                 # the contents within a clip(), or outside a mask()
                 contents = self._traced(grob.contents)
                 if hasattr(grob, 'path'):
-                    stencil, masked = grob.path._screen_transform.apply(grob.path)._pdpath, grob.evenodd
+                    stencil, masked = grob.path._screen_path, grob.evenodd
                 else:
                     stencil = grob.bmp._screen_transform.apply(grob.bmp._outline)._pdpath # a bitmap stencil's image
                     masked = grob.invert != (grob.channel == 'black')
@@ -209,14 +208,12 @@ class Frame:
             elif isinstance(grob, Image):
                 shape = grob._screen_transform.apply(grob._outline)._pdpath
             elif isinstance(grob, Bezier):
-                shape = grob._pdpath if grob._fillcolor is not None else PDPath()
+                shape = grob._screen_path if grob._fillcolor is not None else PDPath()
                 if grob._strokecolor is not None:
-                    stroked = grob.trace(grob.nib, grob.joinstyle, grob.capstyle)._pdpath
+                    stroked = grob.trace(grob.nib, grob.joinstyle, grob.capstyle)._screen_path
                     shape = pathmatics.union(shape, stroked, 0.6)
-                shape = grob._screen_transform.apply(shape)
             else:
-                path = grob.path # text's glyphs
-                shape = path._screen_transform.apply(path)._pdpath
+                shape = grob.path._screen_path # text's glyphs
             outline = pathmatics.union(outline, shape, 0.6)
         return outline
 

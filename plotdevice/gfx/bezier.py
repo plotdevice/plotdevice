@@ -427,6 +427,15 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
         return Transform(self._screen_matrix)
 
     @property
+    def _screen_path(self):
+        # the path's outline in px (with its transform applied)
+        matrix, dpx = self._screen_matrix, self._grid.dpx
+        if dpx == 1 and matrix == IDENTITY:
+            return self._pdpath
+        a, b, c, d, tx, ty = matrix
+        return self._pdpath.transformed((a * dpx, b * dpx, c * dpx, d * dpx, tx, ty))
+
+    @property
     def cgPath(self):
         # transform the path's points from canvas- to postscript-units and return a CGPathRef
         path = self._pdpath if self._grid.dpx == 1 else self._pdpath.transformed(tuple(self._grid.to_px.matrix))
@@ -628,11 +637,9 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
         # the other path's geometry in this one's untransformed space
         if (other._screen_matrix, other._grid.dpx) == (self._screen_matrix, self._grid.dpx):
             return other._pdpath
-        t = Transform(other._grid.to_px)
-        t.append(other._screen_transform)
-        t.append(self._screen_transform.inverse)
+        t = self._screen_transform.inverse
         t.append(self._grid.from_px)
-        return t.apply(other._pdpath)
+        return t.apply(other._screen_path)
 
     def _flatness(self, flatness=0.1):
         # a curve-flattening tolerance in px, converted to this path's own units

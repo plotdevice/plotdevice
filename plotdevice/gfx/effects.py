@@ -11,7 +11,7 @@ from ..lib import pathmatics
 from plotdevice import DeviceError
 from ..util import numlike
 from .colors import Color
-from .geometry import Point, CORNER
+from .geometry import Point, Transform, CORNER
 from . import _render_lock
 from .. import gfx
 
@@ -400,7 +400,8 @@ class Stencil(Frob):
                 # trace the image's vector shapes (or its bounding rect, if raster)
                 # into a Bezier and clip/mask against that directly, rather than
                 # rasterizing a bitmap mask
-                outline = stencil._outline
+                outline = Transform(stencil._grid.from_px).apply(stencil._outline) # from the image's px to canvas units
+                outline._grid = stencil._grid
                 outline.transformmode = CORNER
                 outline.transform = stencil._screen_transform
                 self.path = outline
@@ -422,20 +423,19 @@ class Stencil(Frob):
         port = gfx._state.port
 
         if hasattr(self, 'path'):
-            path = self.path._screen_transform.apply(self.path)
-            cg_path = path.cgPath
+            px_path = self.path._screen_path
+            cg_path = px_path.cgpath
             CGContextBeginPath(port)
             if self.evenodd:
                 # merge the path's overlapping shapes so they don't subtract from one another
                 a, b, c, d, _, _ = CGContextGetCTM(port)
                 zoom = abs(a * d - b * c) ** 0.5
                 flatness = 0.05 / zoom # scale to device pixels
-                px_path = path._pdpath.transformed(tuple(path._grid.to_px.matrix))
                 cg_path = pathmatics.normalize(px_path, flatness, curves=not gfx._state.is_bitmap).cgpath
 
                 # if masking, knock the path out of a full-canvas rect and clip with that
                 w, h = gfx._state.canvas_dims
-                CGContextAddRect(port, ((0,0), (path._to_px(w), path._to_px(h))))
+                CGContextAddRect(port, ((0,0), (self.path._to_px(w), self.path._to_px(h))))
                 CGContextAddPath(port, cg_path)
                 CGContextEOClip(port)
             else:
@@ -462,7 +462,7 @@ class Stencil(Frob):
             # the mask is sitting at (0,0) until transformed to screen coords
             xf = self.bmp._screen_transform
             xf.concat() # apply transforms before clipping...
-            CGContextClipToMask(port, ((0,0), self.bmp.size), cg_mask)
+            CGContextClipToMask(port, ((0,0), self.bmp._to_px(self.bmp.size)), cg_mask)
             xf.inverse.concat() # ...restore the previous state after
 
     @contextmanager
