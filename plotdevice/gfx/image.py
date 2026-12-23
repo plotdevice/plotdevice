@@ -32,6 +32,8 @@ __all__ = ("Image", 'HEVC', 'H264', 'PRORES')
 class Image(EffectsMixin, TransformMixin, FrameMixin, Grob):
     stateAttrs = ('_nsImage', '_tiles', '_center')
     opts = ('data', 'src', 'image')
+    MASK_PPI = 300 # density of a vector stencil's mask in an exported pdf
+    MASK_PIXELS = 16 * 2**20 # max size of a rasterized stencil's mask
 
     def __init__(self, *args, **kwargs):
         """
@@ -328,21 +330,26 @@ class Image(EffectsMixin, TransformMixin, FrameMixin, Grob):
         """Returns the image's real pixel dimensions.
 
         Raster-backed images return their native size, but vector-based images incorporate
-        the canvas's current CTM and the image's scaling based on its _screen_transform."""
+        the canvas's current CTM and the image's scaling based on its _screen_matrix."""
 
         # if the image is raster-based, use its native size
         for bitmap in self._nsImage.representations():
             if isinstance(bitmap, NSBitmapImageRep):
                 return bitmap.pixelsWide(), bitmap.pixelsHigh()
 
-        # if vector-based, use the canvas's CTM and the image's _screen_transform to
+        # if vector-based, use the canvas's CTM and the image's _screen_matrix to
         # determine its 'actual' size (rather than just using its mediabox 1:1)
         ctm = CGContextGetCTM(gfx._state.port)
         ctm_scale = max(math.hypot(ctm.a, ctm.b), math.hypot(ctm.c, ctm.d))
         xf_a, xf_b, xf_c, xf_d, _, _ = self._screen_matrix
         xf_scale = max(math.hypot(xf_a, xf_b), math.hypot(xf_c, xf_d))
-        scale = max(ctm_scale * xf_scale, 1.0)
+        scale = ctm_scale * xf_scale
         src_w, src_h = self._nsImage.size()
+        if not gfx._state.is_bitmap and src_w * src_h:
+            # for vector exports, rasterize at a print-friendly DPI
+            budget = (self.MASK_PIXELS / (src_w * src_h)) ** 0.5
+            scale = max(scale, min(scale * self.MASK_PPI / 72, budget))
+        scale = max(scale, 1.0)
 
         return max(1, round(src_w * scale)), max(1, round(src_h * scale))
 
