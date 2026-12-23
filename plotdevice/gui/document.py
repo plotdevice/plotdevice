@@ -640,8 +640,7 @@ class ScriptController(NSWindowController):
         # This flips them back.
         if isinstance(self.currentView, FullscreenView):
             my = self.currentView.bounds()[1][1] - my
-        if self.fullScreen is None:
-            mx, my = self.currentView.canvasPoint((mx, my))
+        mx, my = self.currentView.canvasPoint((mx, my))
 
         return dict(
             # UI events

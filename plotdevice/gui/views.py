@@ -292,7 +292,8 @@ class GraphicsView(NSView):
     def canvasPoint(self, pt):
         """A point in the view's coordinates, in canvas units"""
         ox, oy, _, _ = self.canvasRect()
-        return ((pt[0] - ox) / self._zoom, (pt[1] - oy) / self._zoom)
+        dpx = self.canvas.unit.basis if self.canvas is not None else 1.0
+        return ((pt[0] - ox) / self._zoom / dpx, (pt[1] - oy) / self._zoom / dpx)
 
     @objc.python_method
     def fitToViewport(self):
@@ -549,6 +550,17 @@ class FullscreenView(NSView):
         frame = canvas.commit(proof=self.proof)
         self._seq += 1
         self._presenter.render(frame, self._seq, self._scalingFactor, dpr, onerror=onerror, ondone=ondone)
+
+    @objc.python_method
+    def canvasPoint(self, pt):
+        """A point in the view's coordinates, in canvas units"""
+        if self.canvas is None:
+            return tuple(pt) # nothing has been drawn yet
+        vw, vh = self.bounds().size
+        cw, ch = self.canvas.pagesize
+        scale, dpx = self._scalingFactor, self.canvas.unit.basis
+        ox, oy = (vw - cw * scale) / 2.0, (vh - ch * scale) / 2.0 # the letterbox margins
+        return ((pt[0] - ox) / scale / dpx, (pt[1] - oy) / scale / dpx)
 
     def updateTrackingAreas(self):
         for area in self.trackingAreas():
