@@ -305,7 +305,7 @@ class Image(EffectsMixin, TransformMixin, FrameMixin, Grob):
         # calculate the pixel dimensions (accounting for the canvas's units)
         dx, dy = self._to_px(Point(self.x, self.y))
 
-        matrix = tuple(self.transform.matrix)
+        matrix = tuple(self._transform.matrix)
         if self._transformmode == CENTER and matrix != IDENTITY:
             # apply the context's CTM at the image's center
             if self._center is None:
@@ -387,7 +387,7 @@ class Image(EffectsMixin, TransformMixin, FrameMixin, Grob):
     def _render_box(self):
         """The box its pixels cover where it's drawn"""
         w0, h0 = self._nsImage.size()
-        if tuple(self.transform.matrix) == IDENTITY:
+        if tuple(self._transform.matrix) == IDENTITY:
             dpx, factor = self._grid.dpx, self._scalefactor
             return (self.x * dpx, self.y * dpx, w0 * factor, h0 * factor)
         return _hull(self._screen_matrix, 0, 0, w0, h0)
@@ -502,7 +502,7 @@ class Snapshot(Image):
 
     def _render_box(self):
         w0, h0 = self._canvas.pagesize
-        if tuple(self.transform.matrix) == IDENTITY:
+        if tuple(self._transform.matrix) == IDENTITY:
             dpx, factor = self._grid.dpx, self._scalefactor
             return (self.x * dpx, self.y * dpx, w0 * factor, h0 * factor)
         return _hull(self._screen_matrix, 0, 0, w0, h0)

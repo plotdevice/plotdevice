@@ -268,13 +268,13 @@ class TransformMixin(Grob):
     transformmode = property(_get_transformmode, _set_transformmode)
 
     def _get_transform(self):
-        return self._transform
+        return self._transform._scaled_translation(1 / self._grid.dpx) # in canvas units
     def _set_transform(self, transform):
-        self._transform = Transform(transform)
+        self._transform = Transform(transform)._scaled_translation(self._grid.dpx)
     transform = property(_get_transform, _set_transform)
 
     def translate(self, x=0, y=0):
-        self._transform.translate(x,y)
+        self._transform.translate(x * self._grid.dpx, y * self._grid.dpx)
         return self
 
     def rotate(self, arg=None, **opts):
@@ -339,7 +339,7 @@ class PenMixin(Grob):
         if None in segments:
             steps = None
         else:
-            steps = tuple(map(int, _flatten(segments)))
+            steps = tuple(map(float, _flatten(segments)))
             if len(steps)%2:
                 steps += steps[-1:] # assume even spacing for omitted skip sizes
         self._penstyle = self._penstyle._replace(dash=steps)

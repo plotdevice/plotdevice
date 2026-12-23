@@ -398,7 +398,7 @@ class FrameBounds:
         if not isinstance(grob, Frob):
             # for a single grob, account for its shape's bounds plus room for strokes, miters, and antialiasing
             x, y, w, h = grob._render_box()
-            pad = (getattr(grob, 'strokewidth', 0) or 0) * grob._grid.dpx * 5 + 2
+            pad = (getattr(grob, 'strokewidth', 0) or 0) * 5 + 2
 
             # grow the box further to make room for its effects (shadows etc.)
             fx = getattr(grob, '_effects', None)
@@ -449,7 +449,8 @@ class FrameBounds:
         if shadow is not None:
             # a shadow extends to its blur radius + antialiasing fringe
             x, y, w, h = box
-            (dx, dy), reach = shadow.offset, shadow.blur + 2
+            (dx, dy), dpx = shadow._offset, shadow._grid.dpx
+            dx, dy, reach = dx * dpx, dy * dpx, shadow._blur * dpx + 2
             x0, y0 = min(x, x + dx - reach), min(y, y + dy - reach)
             x1, y1 = max(x + w, x + w + dx + reach), max(y + h, y + h + dy + reach)
             box = (x0, y0, x1 - x0, y1 - y0)

@@ -254,7 +254,7 @@ class Shadow:
     def __init__(self, *args, **kwargs):
         super().__init__()
         if args and isinstance(args[0], Shadow):
-            self._color, self._blur, self._offset = args[0]._color, args[0]._blur, args[0]._offset
+            self._color, self._blur, self._offset, self._grid = args[0]._color, args[0]._blur, args[0]._offset, args[0]._grid
             for attr, val in kwargs.items():
                 if attr not in Shadow.kwargs: continue
                 setattr(self, attr, val)
@@ -262,8 +262,9 @@ class Shadow:
             for attr, val in zip(Shadow.kwargs, args):
                 kwargs.setdefault(attr, val)
 
+            self._grid = _ctx._grid # so blur & offset can be kept in canvas units
             self.color = Color(kwargs.get('color', ('#000', .75)))
-            self.blur = kwargs.get('blur', 10 if self.color.a else 0)
+            self.blur = kwargs.get('blur', 10 / self._grid.dpx if self.color.a else 0) # 10pt by default
             offset = kwargs.get('offset', self.blur/2.0)
             if numlike(offset):
                 offset = [offset]
@@ -280,13 +281,13 @@ class Shadow:
     @property
     def _device_offset(self):
         a, b, c, d, _, _ = gfx._state.base_ctm
-        x, y = self._offset
-        return a*x + c*y, b*x + d*y
+        (x, y), dpx = self._offset, self._grid.dpx
+        return dpx * (a*x + c*y), dpx * (b*x + d*y)
 
     @property
     def _device_blur(self):
         a, b, c, d, _, _ = gfx._state.base_ctm
-        return self._blur * abs(a*d - b*c) ** .5
+        return self._blur * self._grid.dpx * abs(a*d - b*c) ** .5
 
     def set(self):
         CGContextSetShadowWithColor(gfx._state.port, self._device_offset, self._device_blur, self._color.cgColor)
@@ -403,7 +404,7 @@ class Stencil(Frob):
                 outline = Transform(stencil._grid.from_px).apply(stencil._outline) # from the image's px to canvas units
                 outline._grid = stencil._grid
                 outline.transformmode = CORNER
-                outline.transform = stencil._screen_transform
+                outline._transform = stencil._screen_transform
                 self.path = outline
                 self.evenodd = invert
             else:

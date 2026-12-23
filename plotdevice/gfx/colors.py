@@ -12,7 +12,7 @@ from ..lib.cocoa import *
 from plotdevice import DeviceError
 from ..util import _copy_attr, _copy_attrs, _flatten, trim_zeroes, rsrc_path, numlike
 from .. import gfx
-from .geometry import Transform, Size, CORNER
+from .geometry import Transform, Size, CORNER, IDENTITY
 from .profiles import RGB, HSV, HSB, CMYK, GREY, P3, SRGB, REC709, REC2020, GRACOL, GRACOL_UNCOATED, SWOP, FOGRA39, FOGRA47, \
                       Profile, Press
 
@@ -721,15 +721,20 @@ class Pattern:
             return (size[0], size[0]) if len(size) == 1 else size
         return width, height
 
+    @property
+    def _dpx(self):
+        # points per canvas unit, taken from the canvas until the tile exists
+        return (_ctx if self._image is None else self._image)._grid.dpx
+
     def _get_transform(self):
-        return self._transform
+        return self._transform._scaled_translation(1 / self._dpx) # in canvas units
     def _set_transform(self, transform):
-        self._transform = Transform(transform)
+        self._transform = Transform(transform)._scaled_translation(self._dpx)
     transform = property(_get_transform, _set_transform, doc="the adjustments applied to the tiling at its origin")
 
     def translate(self, x=0, y=0):
         """Shift the tiling and return the pattern"""
-        self._transform.translate(x, y)
+        self._transform.translate(x * self._dpx, y * self._dpx)
         return self
 
     def rotate(self, arg=None, **opts):
@@ -755,7 +760,14 @@ class Pattern:
     def _pattern_matrix(self):
         # the matrix from tile to device space
         placed = CGAffineTransformConcat(self._image._screen_matrix, gfx._state.base_ctm)
-        return CGAffineTransformConcat(tuple(self._transform.matrix), placed)
+        tiling = tuple(self._transform.matrix)
+        if tiling == IDENTITY:
+            return placed
+
+        # apply the tiling's transform at the fitted size rather than its source's
+        f = self._image._scalefactor
+        fitted = CGAffineTransformConcat(CGAffineTransformConcat((f, 0, 0, f, 0, 0), tiling), (1 / f, 0, 0, 1 / f, 0, 0))
+        return CGAffineTransformConcat(fitted, placed)
 
     def _pattern_color(self, matrix):
         # cache 'tiles' (based on the pattern's matrix & ink) on the source Image itself

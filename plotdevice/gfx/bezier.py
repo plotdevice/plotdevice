@@ -415,7 +415,7 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
 
     @property
     def _screen_matrix(self):
-        matrix = tuple(self.transform.matrix)
+        matrix = tuple(self._transform.matrix)
         if self.transformmode == CENTER and matrix != IDENTITY:
             cx, cy = self._to_px(self.center)
             return _pivot(matrix, cx, cy)
@@ -448,7 +448,7 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
         if box is None:
             return (0, 0, 0, 0) # an empty path
         x, y, w, h = box
-        if tuple(self.transform.matrix) == IDENTITY:
+        if tuple(self._transform.matrix) == IDENTITY:
             return (x * dpx, y * dpx, w * dpx, h * dpx)
         return _hull(self._screen_matrix, x * dpx, y * dpx, w * dpx, h * dpx)
 
@@ -457,7 +457,7 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
         CGContextSaveGState(port)
         try:
             # modify the context's CTM to reflect our final resting place
-            if tuple(self.transform.matrix) != IDENTITY:
+            if tuple(self._transform.matrix) != IDENTITY:
                 self._screen_transform.concat()
 
             # apply blend/alpha/shadow (and any associated transparency layers)
@@ -683,7 +683,8 @@ class Bezier(EffectsMixin, TransformMixin, ColorMixin, PenMixin, Grob):
         if cap not in _CAPSTYLE:
             badstyle = 'Line cap style should be BUTT, ROUND or SQUARE.'
             raise DeviceError(badstyle)
-        traced = self._derive(pathmatics.stroke_to_fill(self._pdpath, nib, _CAPSTYLE[cap], _JOINSTYLE[join]))
+        width = nib / self._grid.dpx # the nib is always in points (whatever the current canvas unit)
+        traced = self._derive(pathmatics.stroke_to_fill(self._pdpath, width, _CAPSTYLE[cap], _JOINSTYLE[join]))
         traced._fillcolor, traced._strokecolor = self._strokecolor, None # filled with what the stroke would paint
         return traced
 

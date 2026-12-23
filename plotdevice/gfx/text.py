@@ -869,7 +869,7 @@ class Text(EffectsMixin, TransformMixin, FrameMixin, StyleMixin, Grob):
         dpx = self._grid.dpx
         x, y = self.x * dpx, self.y * dpx
         top = y - self._headroom * dpx
-        matrix = tuple(self.transform.matrix)
+        matrix = tuple(self._transform.matrix)
 
         # in CORNER mode, apply the CTM at the origin
         if self._transformmode != CENTER or matrix == IDENTITY:
@@ -933,7 +933,7 @@ class Text(EffectsMixin, TransformMixin, FrameMixin, StyleMixin, Grob):
             (gx, gy), (gw, gh) = font.boundingRectForFont()
             reach = max(reach, -gx, -gy, gx + gw, gy + gh)
 
-        if tuple(self.transform.matrix) == IDENTITY:
+        if tuple(self._transform.matrix) == IDENTITY:
             x, y, w, h = x0 + self.x * dpx, y0 + (self.y - self._headroom) * dpx, w0, h0
             return (x - reach, y - reach, w + 2 * reach, h + 2 * reach)
         # pad before transforming, so the reach scales with the glyphs

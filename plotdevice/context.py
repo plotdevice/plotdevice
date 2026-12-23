@@ -8,7 +8,7 @@ from .lib.cocoa import *
 from .lib import pathmatics
 from .lib.io import MovieExportSession, HEVC, PRORES
 from .util import _copy_attr, _copy_attrs, _flatten, numlike
-from .gfx.geometry import Dimension, IDENTITY, parse_coords, parse_frame
+from .gfx.geometry import Dimension, IDENTITY, Pair, parse_coords, parse_frame
 from .gfx.typography import Layout
 from .gfx import *
 from .gfx.colors import _canonical, Tilings
@@ -651,9 +651,10 @@ class Context:
             self._ccw = bool(ccw)
 
         if matrix:
-            self._transform = Transform(matrix)
+            self._transform = Transform(matrix)._scaled_translation(self._grid.dpx) # in canvas units
 
-        xf = self._transform.copy()
+        dpx = self._grid.dpx
+        xf = self._transform.copy() if dpx == 1 else self._transform._scaled_translation(1 / dpx)
         xf._rollback = rollback
         return xf
 
@@ -662,12 +663,18 @@ class Context:
         xf = self._transform.inverse
         xf._rollback = {'_transform':self._transform.copy()}
         self._transform = Transform()
-        return xf
+        dpx = self._grid.dpx
+        return xf if dpx == 1 else xf._scaled_translation(1 / dpx)
 
     def translate(self, x=0, y=0):
-        x *= self._grid.dpx
-        y *= self._grid.dpx
-        return self._transform.translate(x,y, rollback=True)
+        if isinstance(x, (Pair, list, tuple)):
+            x, y = x
+        dpx = self._grid.dpx
+        xf = Transform()
+        xf._nsAffineTransform.translateXBy_yBy_(x, y) # the shift in canvas units
+        xf._rollback = {"_transform":self._transform.copy()}
+        self._transform._nsAffineTransform.translateXBy_yBy_(x * dpx, y * dpx)
+        return xf
 
     def scale(self, x=1, y=None):
         """Scale subsequent drawing operations by x- and y-factors

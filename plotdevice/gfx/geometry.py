@@ -620,7 +620,8 @@ class Transform:
         # the global state has already been changed before the context manager was
         # invoked, so don't re-apply it again here.
         if not hasattr(self, '_rollback'):
-            _ctx._transform.prepend(self)
+            self._entered = self._scaled_translation(_ctx._grid.dpx) # in canvas units
+            _ctx._transform.prepend(self._entered)
 
     def __exit__(self, type, value, tb):
         # once we've been through a block the _rollback (if any) can be discarded
@@ -634,7 +635,8 @@ class Transform:
             return
         else:
             # invert our changes to restore the context's transform
-            _ctx._transform.prepend(self.inverse)
+            _ctx._transform.prepend(self._entered.inverse)
+            del self._entered
 
     @trim_zeroes
     def __repr__(self):
@@ -647,6 +649,14 @@ class Transform:
 
     def copy(self):
         return self.__class__(self)
+
+    def _scaled_translation(self, factor):
+        # a copy with its translation multiplied by `factor` (to match canvas units)
+        a, b, c, d, tx, ty = self.matrix
+        scaled = Transform((a, b, c, d, tx * factor, ty * factor))
+        if hasattr(self, '_rollback'):
+            scaled._rollback = self._rollback
+        return scaled
 
     def _get_matrix(self):
         return self._nsAffineTransform.transformStruct()
