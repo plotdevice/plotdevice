@@ -1,3 +1,16 @@
+PlotDevice 2.0.1 (24 Dec 2026)
+------------------------------
+
+##### Bugfixes
+* Using non-`px` canvas units no longer mis-positions [`clip()`](https://plotdevice.io/ref/Compositing#clip()) and [`mask()`](https://plotdevice.io/ref/Compositing#mask()) stencils, the tiles of a `with` [`pattern()`](https://plotdevice.io/ref/Line+Color#pattern()) block, or [`Transform.apply()`](https://plotdevice.io/ref/Transform#Transform) results
+* [`trace()`](https://plotdevice.io/tut/Bezier_Paths#trace()) now outlines paths using the stroke width they would be drawn with, even when non-`px` canvas units are in use
+* `MOUSEX` and `MOUSEY` now give coordinates relative to the canvas in full-screen mode rather than raw screen coordinates
+* Vector images used as bitmap stencils are rasterized at 300 ppi in PDF and EPS exports rather than 72
+
+##### Breaking Changes
+* When using non-`px` units, every distance is defined in canvas units, now including [shadow](https://plotdevice.io/ref/Compositing#shadow()) blur and offset sizes as well as the `.translate()` methods on [Beziers](https://plotdevice.io/ref/Drawing#Bezier), [Images](https://plotdevice.io/ref/Drawing#Image), [Text](https://plotdevice.io/ref/Typography#Text), [Patterns](https://plotdevice.io/ref/Line+Color#Pattern), and [Transforms](https://plotdevice.io/ref/Transform#Transform). The only exceptions are stroke widths, dash lengths, and font sizes, which always use points.
+* The `.transform` property of Bezier, Image, and Text objects now returns a copy, so modifying it in place no longer affects the object (use its transformation methods or assign a new Transform instead)
+
 PlotDevice 2.0.0 (22 Dec 2026)
 ------------------------------
 

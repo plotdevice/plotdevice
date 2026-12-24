@@ -21,7 +21,7 @@ MIT Licensed (see README file for details)
 import sys, re, os
 from sysconfig import get_config_var
 
-__version__ = '2.0.0'
+__version__ = '2.0.1'
 __author__  = 'Christian Swinehart'
 __email__   = 'drafting@samizdat.co'
 __credits__ = 'Frederik De Bleser, Tom De Smedt, Just van Rossum, & Marcos Ojeda'
